@@ -7,10 +7,6 @@ import com.yg.moduread.md.MdInline
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.ByteArrayOutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
-
 /**
  * 容器格式测试。
  *
@@ -19,26 +15,15 @@ import java.util.zip.ZipOutputStream
  */
 class ContainerAdaptersTest {
 
-    private fun zipOf(entries: Map<String, String>): ByteArray {
-        val out = ByteArrayOutputStream()
-        ZipOutputStream(out).use { zip ->
-            for ((name, content) in entries) {
-                zip.putNextEntry(ZipEntry(name))
-                zip.write(content.toByteArray(Charsets.UTF_8))
-                zip.closeEntry()
-            }
-        }
-        return out.toByteArray()
-    }
-
     private fun textOf(block: MdBlock): String {
-        val p = block as? MdBlock.Para ?: return ""
-        return p.content.joinToString("") { (it as? MdInline.Text)?.text ?: "" }
+        return (block as? MdBlock.Para)?.content
+            ?.joinToString("") { (it as? MdInline.Text)?.text ?: "" }
+            ?: ""
     }
 
     // ── DOCX ─────────────────────────────────────────────────────
 
-    private fun minimalDocx(body: String): ByteArray = zipOf(
+    private fun minimalDocx(body: String): ByteArray = TestFixtures.zipOfStrings(
         mapOf(
             "[Content_Types].xml" to "<?xml version=\"1.0\"?><Types/>",
             "word/document.xml" to
@@ -78,7 +63,7 @@ class ContainerAdaptersTest {
 
     @Test
     fun docxMissingDocumentXmlDegrades() {
-        val doc = ContainerAdapters.docx(zipOf(mapOf("nothing.txt" to "x")))
+        val doc = ContainerAdapters.docx(TestFixtures.zipOfStrings(mapOf("nothing.txt" to "x")))
         assertTrue(doc.blocks.isNotEmpty())
         assertTrue(doc.blocks.first() is MdBlock.Para)
     }
@@ -102,7 +87,7 @@ class ContainerAdaptersTest {
             }
             entries["OEBPS/toc.ncx"] = "<?xml version=\"1.0\"?><ncx><navMap>" + navs + "</navMap></ncx>"
         }
-        return zipOf(entries)
+        return TestFixtures.zipOfStrings(entries)
     }
 
     @Test
@@ -132,7 +117,7 @@ class ContainerAdaptersTest {
 
     @Test
     fun epubWithoutOpfDegrades() {
-        val doc = ContainerAdapters.epub(zipOf(mapOf("a.xhtml" to "<html><body><p>x</p></body></html>")))
+        val doc = ContainerAdapters.epub(TestFixtures.zipOfStrings(mapOf("a.xhtml" to "<html><body><p>x</p></body></html>")))
         assertTrue(doc.blocks.isNotEmpty())
     }
 

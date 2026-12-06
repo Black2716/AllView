@@ -192,7 +192,7 @@ object ChartSvg {
         return sb.toString()
     }
 
-    private fun local(e: Element): String = e.tagName.lowercase().substringAfter(':')
+    private fun local(e: Element): String = ChartXml.local(e)
 
     private fun children(e: Element): List<Element> {
         val out = ArrayList<Element>()

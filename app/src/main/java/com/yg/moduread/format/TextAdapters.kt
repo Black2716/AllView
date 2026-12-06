@@ -144,11 +144,12 @@ object TextAdapters {
      * 刻意用「重新序列化」而不是「原样缩进」：输入常是压在一行的 minified JSON，
      * 原样显示毫无可读性。解析失败时降级为原始文本块，保证至少能读。
      */
-    fun json(text: String): ParsedDoc = runCatching {
+    fun json(text: String, sink: ParseWarningSink = SilentSink): ParsedDoc = runCatching {
         val node = JsonParser(text).parseValue()
         val pretty = StringBuilder().also { prettyJson(node, 0, it) }.toString()
         ParsedDoc(listOf(MdBlock.CodeBlock(pretty, "json")), text)
     }.getOrElse {
+        sink("JSON_PARSE_FALLBACK", "JSON 解析失败，已按原始文本显示")
         ParsedDoc(listOf(MdBlock.CodeBlock(text, "json")), text)
     }
 

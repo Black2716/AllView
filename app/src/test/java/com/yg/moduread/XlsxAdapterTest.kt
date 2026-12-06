@@ -5,26 +5,10 @@ import com.yg.moduread.md.MdBlock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.ByteArrayOutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
-
 /** 测试内现场生成最小 xlsx，仓库不放二进制 fixture。 */
 class XlsxAdapterTest {
 
-    private fun zipOf(entries: Map<String, String>): ByteArray {
-        val out = ByteArrayOutputStream()
-        ZipOutputStream(out).use { zip ->
-            for ((name, content) in entries) {
-                zip.putNextEntry(ZipEntry(name))
-                zip.write(content.toByteArray(Charsets.UTF_8))
-                zip.closeEntry()
-            }
-        }
-        return out.toByteArray()
-    }
-
-    private fun simpleXlsx(): ByteArray = zipOf(
+    private fun simpleXlsx(): ByteArray = TestFixtures.zipOfStrings(
         mapOf(
             "xl/sharedStrings.xml" to
                 "<?xml version='1.0'?><sst><si><t>Name</t></si><si><t>Score</t></si>" +
@@ -70,7 +54,7 @@ class XlsxAdapterTest {
 
     @Test
     fun missingSheetDegrades() {
-        val doc = XlsxAdapter.parse(zipOf(mapOf("x.txt" to "y")))
+        val doc = XlsxAdapter.parse(TestFixtures.zipOfStrings(mapOf("x.txt" to "y")))
         assertTrue(doc.blocks.isNotEmpty())
     }
 }

@@ -5,7 +5,6 @@ import com.yg.moduread.md.SearchIndex
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class SearchIndexTest {
 
@@ -59,8 +58,9 @@ class SearchIndexTest {
 
     @Test
     fun realBookSearchFindsKnownTerm() {
-        val file = listOf("../sample/sample.md", "sample/sample.md")
-            .map(::File).firstOrNull { it.exists() } ?: return
+        val fixture = TestFixtures.findFixture("sample/sample.md")
+        org.junit.Assume.assumeTrue("真实样本 sample/sample.md 缺失，跳过", fixture != null)
+        val file = fixture!!
         val idx = SearchIndex.build(MdParser.shared.parse(file.readText()))
         val hits = idx.search("小目标")
         assertTrue("书稿里应能找到「小目标」，实际 " + hits.size, hits.size > 10)

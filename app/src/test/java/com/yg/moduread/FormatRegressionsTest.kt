@@ -8,20 +8,8 @@ import com.yg.moduread.md.MdBlock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.ByteArrayOutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
-
 /** 四个用户实测故障的端到端回归。 */
 class FormatRegressionsTest {
-
-    private fun zipOf(m: Map<String, String>): ByteArray {
-        val o = ByteArrayOutputStream()
-        ZipOutputStream(o).use { z ->
-            for ((n, c) in m) { z.putNextEntry(ZipEntry(n)); z.write(c.toByteArray()); z.closeEntry() }
-        }
-        return o.toByteArray()
-    }
 
     // ── 1. .doc 乱码 ─────────────────────────────────────────
 
@@ -80,7 +68,7 @@ class FormatRegressionsTest {
         val body = "<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr><w:r><w:t>第一项</w:t></w:r></w:p>" +
             "<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr><w:r><w:t>第二项</w:t></w:r></w:p>" +
             "<w:p><w:r><w:t>普通段落</w:t></w:r></w:p>"
-        val docx = zipOf(mapOf(
+        val docx = TestFixtures.zipOfStrings(mapOf(
             "[Content_Types].xml" to "<?xml version=\"1.0\"?><Types/>",
             "word/document.xml" to "<?xml version=\"1.0\"?><w:document><w:body>" + body + "</w:body></w:document>"
         ))
@@ -93,7 +81,7 @@ class FormatRegressionsTest {
 
     @Test
     fun docxPlainParagraphsStayParagraphs() {
-        val docx = zipOf(mapOf(
+        val docx = TestFixtures.zipOfStrings(mapOf(
             "[Content_Types].xml" to "<?xml version=\"1.0\"?><Types/>",
             "word/document.xml" to "<?xml version=\"1.0\"?><w:document><w:body>" +
                 "<w:p><w:r><w:t>A</w:t></w:r></w:p><w:p><w:r><w:t>B</w:t></w:r></w:p>" +

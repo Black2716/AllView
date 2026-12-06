@@ -22,11 +22,14 @@ object ContainerAdapters {
 
     // ── EPUB ─────────────────────────────────────────────────────
 
-    fun epub(bytes: ByteArray): ParsedDoc {
+    fun epub(bytes: ByteArray, sink: ParseWarningSink = SilentSink): ParsedDoc {
         val zip = ContainerSupport.readZip(bytes)
         val images = LinkedHashMap<String, ByteArray>()
         val opfEntry = zip.firstMatching(".opf")
-        if (opfEntry == null) return degrade(zip, "missing opf")
+        if (opfEntry == null) {
+            sink("EPUB_OPF_MISSING", "EPUB 缺少 OPF 清单，已降级提取 HTML 文本")
+            return degrade(zip, "missing opf")
+        }
         val opfPath = opfEntry.first
         val opfText = String(opfEntry.second, Charsets.UTF_8)
         val opfBase = opfPath.substringBeforeLast('/', "")
@@ -64,15 +67,23 @@ object ContainerAdapters {
             if (content != null) blocks.addAll(ContainerSupport.htmlToBlocks(content, zip, path, images))
         }
 
-        if (blocks.isEmpty()) return degrade(zip, "empty content")
-        val toc = parseNcx(zip)
+        if (blocks.isEmpty()) {
+            sink("EPUB_EMPTY_CONTENT", "EPUB 没有可解析正文，已降级提取 HTML 文本")
+            return degrade(zip, "empty content")
+        }
+        val toc = parseNcx(zip, sink)
         val merged = if (toc.isEmpty()) blocks else ensureTocBlocks(blocks, toc)
         return ParsedDoc(merged, plainOf(merged))
     }
 
-    private fun parseNcx(zip: ContainerSupport.ZipBundle): List<Pair<Int, String>> {
-        val ncx = zip.firstMatching(".ncx") ?: return emptyList()
-        val root = ContainerSupport.parseXml(String(ncx.second, Charsets.UTF_8)) ?: return emptyList()
+    private fun parseNcx(zip: ContainerSupport.ZipBundle, sink: ParseWarningSink = SilentSink): List<Pair<Int, String>> {
+        val ncxEntry = zip.firstMatching(".ncx")
+        if (ncxEntry == null) { sink("EPUB_NCX_MISSING", "EPUB 缺少 NCX 目录，按正文顺序显示"); return emptyList() }
+        val ncx = ncxEntry.second
+        val root = ContainerSupport.parseXml(String(ncx, Charsets.UTF_8)) ?: run {
+            sink("EPUB_NCX_PARSE_FAILED", "EPUB NCX 解析失败，按正文顺序显示")
+            return emptyList()
+        }
         val out = ArrayList<Pair<Int, String>>()
         collectNavPoints(root, 1, out)
         return out

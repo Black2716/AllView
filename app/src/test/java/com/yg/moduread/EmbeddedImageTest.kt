@@ -5,10 +5,6 @@ import com.yg.moduread.md.MdBlock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.ByteArrayOutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
-
 /**
  * 含图片的 DOCX / ODT 回归测试。
  *
@@ -17,14 +13,6 @@ import java.util.zip.ZipOutputStream
  * 而段落分支只取文字、不下探，导致图片静默丢失。
  */
 class EmbeddedImageTest {
-
-    private fun zipOf(m: Map<String, ByteArray>): ByteArray {
-        val o = ByteArrayOutputStream()
-        ZipOutputStream(o).use { z ->
-            for ((n, c) in m) { z.putNextEntry(ZipEntry(n)); z.write(c); z.closeEntry() }
-        }
-        return o.toByteArray()
-    }
 
     private val pngBytes = byteArrayOf(
         0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
@@ -40,7 +28,7 @@ class EmbeddedImageTest {
             "<w:r><w:drawing><a:blip r:embed=\"rId5\"/></w:drawing></w:r></w:p>"
         val rels = "<?xml version=\"1.0\"?><Relationships>" +
             "<Relationship Id=\"rId5\" Target=\"media/image1.png\"/></Relationships>"
-        val docx = zipOf(
+        val docx = TestFixtures.zipOf(
             linkedMapOf(
                 "[Content_Types].xml" to "<?xml version=\"1.0\"?><Types/>".toByteArray(),
                 "word/document.xml" to ("<?xml version=\"1.0\"?><w:document><w:body>" + body + "</w:body></w:document>").toByteArray(),
@@ -62,7 +50,7 @@ class EmbeddedImageTest {
             "<w:p><w:r><w:drawing><a:blip r:embed=\"rId9\"/></w:drawing></w:r></w:p>"
         val rels = "<?xml version=\"1.0\"?><Relationships>" +
             "<Relationship Id=\"rId9\" Target=\"media/p.png\"/></Relationships>"
-        val docx = zipOf(
+        val docx = TestFixtures.zipOf(
             linkedMapOf(
                 "[Content_Types].xml" to "<?xml version=\"1.0\"?><Types/>".toByteArray(),
                 "word/document.xml" to ("<?xml version=\"1.0\"?><w:document><w:body>" + body + "</w:body></w:document>").toByteArray(),
@@ -78,7 +66,7 @@ class EmbeddedImageTest {
 
     @Test
     fun docxWithoutImagesProducesNoImageBlocks() {
-        val docx = zipOf(
+        val docx = TestFixtures.zipOf(
             linkedMapOf(
                 "[Content_Types].xml" to "<?xml version=\"1.0\"?><Types/>".toByteArray(),
                 "word/document.xml" to "<?xml version=\"1.0\"?><w:document><w:body><w:p><w:r><w:t>纯文字</w:t></w:r></w:p></w:body></w:document>".toByteArray()
@@ -96,7 +84,7 @@ class EmbeddedImageTest {
             "<text:p>图示：</text:p>" +
             "<text:p><draw:frame><draw:image xlink:href=\"Pictures/1000.png\"/></draw:frame></text:p>" +
             "</office:text></office:body></office:document-content>"
-        val odt = zipOf(
+        val odt = TestFixtures.zipOf(
             linkedMapOf(
                 "content.xml" to content.toByteArray(),
                 "Pictures/1000.png" to pngBytes

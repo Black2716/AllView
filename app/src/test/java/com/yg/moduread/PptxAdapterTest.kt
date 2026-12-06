@@ -6,20 +6,8 @@ import com.yg.moduread.md.MdBlock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.ByteArrayOutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
-
 /** PPTX 解析回归。 */
 class PptxAdapterTest {
-
-    private fun zipOf(m: Map<String, ByteArray>): ByteArray {
-        val o = ByteArrayOutputStream()
-        ZipOutputStream(o).use { z ->
-            for ((n, c) in m) { z.putNextEntry(ZipEntry(n)); z.write(c); z.closeEntry() }
-        }
-        return o.toByteArray()
-    }
 
     private fun slide(title: String, body: String, imgRid: String? = null): ByteArray {
         val pic = if (imgRid == null) "" else
@@ -46,7 +34,7 @@ class PptxAdapterTest {
     @Test
     fun parsesSlidesInNumericOrder() {
         // 字典序会把 slide10 排在 slide2 前面，必须按数字排
-        val pptx = zipOf(
+        val pptx = TestFixtures.zipOf(
             linkedMapOf(
                 "ppt/slides/slide1.xml" to slide("第一张", "内容一"),
                 "ppt/slides/slide2.xml" to slide("第二张", "内容二"),
@@ -64,7 +52,7 @@ class PptxAdapterTest {
 
     @Test
     fun extractsSlideText() {
-        val pptx = zipOf(mapOf("ppt/slides/slide1.xml" to slide("季度汇报", "营收增长 20%")))
+        val pptx = TestFixtures.zipOf(mapOf("ppt/slides/slide1.xml" to slide("季度汇报", "营收增长 20%")))
         val text = PptxAdapter.parse(pptx).plainText
         assertTrue(text.contains("季度汇报"))
         assertTrue(text.contains("营收增长 20%"))
@@ -75,7 +63,7 @@ class PptxAdapterTest {
         val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
         val rels = ("<?xml version=\"1.0\"?><Relationships>" +
             "<Relationship Id=\"rId2\" Target=\"../media/image1.png\"/></Relationships>").toByteArray()
-        val pptx = zipOf(
+        val pptx = TestFixtures.zipOf(
             linkedMapOf(
                 "ppt/slides/slide1.xml" to slide("带图页", "说明", "rId2"),
                 "ppt/slides/_rels/slide1.xml.rels" to rels,
@@ -88,7 +76,7 @@ class PptxAdapterTest {
 
     @Test
     fun emptyPptxDegradesGracefully() {
-        val pptx = zipOf(mapOf("docProps/app.xml" to "<a/>".toByteArray()))
+        val pptx = TestFixtures.zipOf(mapOf("docProps/app.xml" to "<a/>".toByteArray()))
         val doc = PptxAdapter.parse(pptx)
         assertTrue("无幻灯片时应给提示而不是崩溃", doc.blocks.isNotEmpty())
     }

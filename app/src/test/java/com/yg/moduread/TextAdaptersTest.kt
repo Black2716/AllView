@@ -10,9 +10,11 @@ import org.junit.Test
 class TextAdaptersTest {
 
     private fun firstText(blocks: List<MdBlock>): String {
-
-        val p = blocks.filterIsInstance<MdBlock.Para>().firstOrNull() ?: return ""
-        return (p.content.firstOrNull() as? MdInline.Text)?.text ?: ""
+        return blocks.filterIsInstance<MdBlock.Para>().firstOrNull()
+            ?.content?.firstOrNull()
+            ?.let { it as? MdInline.Text }
+            ?.text
+            ?: ""
     }
 
     @Test

@@ -6,7 +6,6 @@ import com.yg.moduread.md.MdParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class MdParserTest {
 
@@ -106,8 +105,9 @@ class MdParserTest {
 
     @Test
     fun realBookSampleParsesCompletely() {
-        val file = listOf("../sample/sample.md", "sample/sample.md")
-            .map(::File).firstOrNull { it.exists() } ?: return
+        val fixture = TestFixtures.findFixture("sample/sample.md")
+        org.junit.Assume.assumeTrue("真实样本 sample/sample.md 缺失，跳过", fixture != null)
+        val file = fixture!!
         val parsed = MdParser.shared.parse(file.readText())
         assertTrue("标题应存在", parsed.count { it is MdBlock.Heading } > 10)
         assertTrue("代码块应存在", parsed.count { it is MdBlock.CodeBlock } > 10)

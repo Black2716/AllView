@@ -7,7 +7,6 @@ import com.yg.moduread.md.MdParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class LatexTest {
 
@@ -66,8 +65,9 @@ class LatexTest {
 
     @Test
     fun realBookFormulasAllParseWithoutLoss() {
-        val file = listOf("../sample/sample.md", "sample/sample.md")
-            .map(::File).firstOrNull { it.exists() } ?: return
+        val fixture = TestFixtures.findFixture("sample/sample.md")
+        org.junit.Assume.assumeTrue("真实样本 sample/sample.md 缺失，跳过", fixture != null)
+        val file = fixture!!
         val blocks = MdParser.shared.parse(file.readText())
         val math = blocks.filterIsInstance<MdBlock.Math>()
         assertTrue("书中应有 14 个块级公式，实际 ${math.size}", math.size >= 14)

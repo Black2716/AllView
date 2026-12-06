@@ -7,7 +7,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class TaskListTest {
 
@@ -68,8 +67,9 @@ class TaskListTest {
 
     @Test
     fun realBookChecklistIsParsed() {
-        val file = listOf("../sample/sample.md", "sample/sample.md")
-            .map(::File).firstOrNull { it.exists() } ?: return
+        val fixture = TestFixtures.findFixture("sample/sample.md")
+        org.junit.Assume.assumeTrue("真实样本 sample/sample.md 缺失，跳过", fixture != null)
+        val file = fixture!!
         val blocks = MdParser.shared.parse(file.readText())
         val taskLists = blocks.filterIsInstance<MdBlock.ListBlock>()
             .filter { it.taskStates.isNotEmpty() }

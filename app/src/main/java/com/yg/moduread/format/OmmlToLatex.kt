@@ -51,7 +51,7 @@ object OmmlToLatex {
         return out
     }
 
-    private fun local(el: Element): String = el.tagName.lowercase().substringAfter(':')
+    private fun local(el: Element): String = OmmlXml.local(el)
 
     private fun firstChild(parent: Element, name: String): Element? {
         val t = name.substringAfter(':').lowercase()

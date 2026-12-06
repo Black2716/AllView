@@ -22,9 +22,9 @@ object XlsxAdapter {
     /** 单表块的最大行数。太长的表拆成多个块，避免一次布局上千行。 */
     private const val TABLE_ROWS = 200
 
-    fun parse(bytes: ByteArray): ParsedDoc {
+    fun parse(bytes: ByteArray, sink: ParseWarningSink = SilentSink): ParsedDoc {
         val zip = ContainerSupport.readZip(bytes)
-        val shared = readSharedStrings(zip)
+        val shared = readSharedStrings(zip, sink)
         val blocks = ArrayList<MdBlock>()
 
         val sheets = zip.names()
@@ -48,9 +48,15 @@ object XlsxAdapter {
     }
 
     /** sharedStrings.xml 里每个 si 是一个字符串，按出现顺序即索引。 */
-    private fun readSharedStrings(zip: ContainerSupport.ZipBundle): List<String> {
-        val xml = zip.text("xl/sharedStrings.xml") ?: return emptyList()
-        val root = ContainerSupport.parseXml(xml) ?: return emptyList()
+    private fun readSharedStrings(zip: ContainerSupport.ZipBundle, sink: ParseWarningSink = SilentSink): List<String> {
+        val xml = zip.text("xl/sharedStrings.xml") ?: run {
+            sink("XLSX_SHARED_STRINGS_MISSING", "XLSX 缺少 sharedStrings.xml，文本单元格可能显示为空")
+            return emptyList()
+        }
+        val root = ContainerSupport.parseXml(xml) ?: run {
+            sink("XLSX_SHARED_STRINGS_PARSE_FAILED", "XLSX sharedStrings.xml 解析失败，文本单元格可能显示为空")
+            return emptyList()
+        }
         val out = ArrayList<String>()
         val sis = root.getElementsByTagName("si")
         for (i in 0 until sis.length) {

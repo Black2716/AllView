@@ -6,10 +6,6 @@ import com.yg.moduread.md.MdBlock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.ByteArrayOutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
-
 /**
  * 表格行列对齐的回归测试。
  *
@@ -18,14 +14,6 @@ import java.util.zip.ZipOutputStream
  * 渲染层每列按自身内容独立撑宽。
  */
 class TableAlignTest {
-
-    private fun zipOf(m: Map<String, String>): ByteArray {
-        val o = ByteArrayOutputStream()
-        ZipOutputStream(o).use { z ->
-            for ((n, c) in m) { z.putNextEntry(ZipEntry(n)); z.write(c.toByteArray()); z.closeEntry() }
-        }
-        return o.toByteArray()
-    }
 
     // ── XLSX：省略的空单元格不能让后续列左移 ───────────────
 
@@ -36,7 +24,7 @@ class TableAlignTest {
             "<row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"C1\"><v>3</v></c></row>" +
             "<row r=\"2\"><c r=\"A2\"><v>4</v></c><c r=\"B2\"><v>5</v></c><c r=\"C2\"><v>6</v></c></row>" +
             "</sheetData></worksheet>"
-        val xlsx = zipOf(mapOf("xl/worksheets/sheet1.xml" to sheet))
+        val xlsx = TestFixtures.zipOfStrings(mapOf("xl/worksheets/sheet1.xml" to sheet))
         val doc = XlsxAdapter.parse(xlsx)
         val table = doc.blocks.filterIsInstance<MdBlock.Table>().first()
         // 表头应有 3 列；第 2 列为空占位
@@ -50,7 +38,7 @@ class TableAlignTest {
             "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>" +
             "<row r=\"2\"><c r=\"A2\"><v>1</v></c><c r=\"B2\"><v>2</v></c><c r=\"C2\"><v>3</v></c></row>" +
             "</sheetData></worksheet>"
-        val xlsx = zipOf(mapOf("xl/worksheets/sheet1.xml" to sheet))
+        val xlsx = TestFixtures.zipOfStrings(mapOf("xl/worksheets/sheet1.xml" to sheet))
         val table = XlsxAdapter.parse(xlsx).blocks.filterIsInstance<MdBlock.Table>().first()
         val allWidths = (listOf(table.head) + table.rows).map { it.size }.distinct()
         assertEquals("所有行必须等宽，否则行列对不齐", 1, allWidths.size)
@@ -69,7 +57,7 @@ class TableAlignTest {
             "</w:tc>" +
             "<w:tc><w:p><w:r><w:t>B2</w:t></w:r></w:p></w:tc></w:tr>" +
             "</w:tbl>"
-        val docx = zipOf(mapOf(
+        val docx = TestFixtures.zipOfStrings(mapOf(
             "[Content_Types].xml" to "<?xml version=\"1.0\"?><Types/>",
             "word/document.xml" to "<?xml version=\"1.0\"?><w:document><w:body>" + body + "</w:body></w:document>"
         ))
@@ -86,7 +74,7 @@ class TableAlignTest {
             "<w:tr><w:tc><w:tcPr><w:gridSpan w:val=\"2\"/></w:tcPr><w:p><w:r><w:t>merged</w:t></w:r></w:p></w:tc></w:tr>" +
             "<w:tr><w:tc><w:p><w:r><w:t>x</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>y</w:t></w:r></w:p></w:tc></w:tr>" +
             "</w:tbl>"
-        val docx = zipOf(mapOf(
+        val docx = TestFixtures.zipOfStrings(mapOf(
             "[Content_Types].xml" to "<?xml version=\"1.0\"?><Types/>",
             "word/document.xml" to "<?xml version=\"1.0\"?><w:document><w:body>" + body + "</w:body></w:document>"
         ))

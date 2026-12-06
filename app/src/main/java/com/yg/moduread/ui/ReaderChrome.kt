@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yg.moduread.data.DocParseWarnings
 import com.yg.moduread.format.DocFormat
 import com.yg.moduread.md.displayTitle
 
@@ -162,6 +163,17 @@ internal fun DocTitle(doc: DocumentState, fontSize: Float) {
                 fontSize = Type.caption,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        val warnings = DocParseWarnings.of(doc.docUri)
+        if (warnings.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "解析提示：" + warnings.joinToString("；") { it.message },
+                fontSize = Type.caption,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
