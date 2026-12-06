@@ -13,17 +13,17 @@
 | 技术栈 | Kotlin + Jetpack Compose（Material 3） |
 | minSdk / targetSdk / compileSdk | 24 / 34 / 34 |
 | 解析内核 | commonmark-java 0.22.0 + GFM Tables |
-| 当前版本 | **1.3.1**（versionCode 5） |
-| release APK 实测体积 | **1.32 MB**（1,384,871 字节；R8 + 资源压缩，含 PPTX 表格/公式/图表渲染与 PDF 目录修复） |
+| 当前版本 | **1.3.2**（versionCode 6） |
+| release APK 实测体积 | **1.32 MB**（1,388,339 字节；R8 + 资源压缩，含 PPTX 表格/公式/图表渲染、PDF 目录修复与 Brooks 健康评分重构） |
 | debug APK 实测体积 | 7.8 MB（不裁剪，仅用于调试） |
 | 冷启动（Pixel 后端 API 34 模拟器，host GPU） | **302–505 ms**（`Displayed` 打点） |
 | 9.2 万字文档打开到首屏可读 | 约 3.4 s（含 `uiautomator` 轮询开销） |
-| 单测 | **264/264**（原有 198 条全部保留并通过；44 条覆盖编解码、偏好/进度存储、会话 uri、错误文案、块 key、加载态映射，7 条覆盖大图采样解码，9 条覆盖设计令牌与展示文案，6 条覆盖搜索片段窗口 —— 详见 [docs/refactor-report.md](docs/refactor-report.md)） |
+| 单测 | **267/267**（原有 198 条全部保留并通过；编解码/偏好/进度/会话 uri/错误文案/块 key/加载态映射、大图采样、设计令牌、搜索片段窗口，以及新增的合成 PPTX/PDF 真实路径用例 —— 详见 [docs/refactor-report.md](docs/refactor-report.md)） |
 | 设计规范 | [docs/design-system.md](docs/design-system.md)（颜色 / 字阶 / 间距 / 圆角 / 图标 / 动效 / 无障碍 / 逐屏规范） |
 
 ## 一、界面截图
 
-截图为 **1.3.1 实机（Pixel API 34 / 1080×2340）** 拍摄，与当前代码一致。
+截图为 **1.3.1 实机（Pixel API 34 / 1080×2340）** 拍摄；1.3.2 仅做代码质量重构，界面视觉与 1.3.1 一致。
 
 ### 首页
 
@@ -155,7 +155,7 @@ AllView/
             ├── ExternalOpenTest.kt             # 6 个外部打开判据单测
             ├── DesignTokensTest.kt             # 9 个设计令牌 / 展示文案单测
             ├── SearchSnippetTest.kt            # 6 个搜索片段窗口单测
-            └── ……共 36 个测试类、264 条用例
+            └── ……共 267 条用例
 ```
 
 ## 一·五、界面与设计系统
@@ -278,14 +278,14 @@ Windows 用 `gradlew.bat`；本地无 Gradle 时 wrapper 会自行下载 8.7。
 
 ```kotlin
 versionCode = 5
-versionName = "1.3.1"
+versionName = "1.3.2"
 ```
 
 发版流程（三处会自动对齐，无需手改文档里的版本串）：
 
 1. 改 `versionCode`（整数递增）与 `versionName`
 2. 在 [CHANGELOG.md](CHANGELOG.md) 顶部加一节
-3. 提交后打 tag 并推送：`git tag -a v1.3.1 -m "..." && git push origin v1.3.1`
+3. 提交后打 tag 并推送：`git tag -a v1.3.2 -m "..." && git push origin v1.3.2`
 
 推送 `v*` tag 会触发 [`.github/workflows/release.yml`](.github/workflows/release.yml)：
 跑单测 → 构建 APK → 重命名为 `AllView-<版本>.apk` → 发布到 GitHub Release。

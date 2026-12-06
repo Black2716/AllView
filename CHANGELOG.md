@@ -3,6 +3,24 @@
 版本号唯一来源是 `app/build.gradle.kts` 的 `versionName`。
 每次发版：改 `versionCode` + `versionName` → 提交 → 打 `v<版本>` tag → 推送 tag。
 
+## 1.3.2
+
+按 Brooks 健康评分（综合 92）修复五项代码质量问题，**功能与数据零变更**：格式支持、解析结果、存储键、applicationId 均与 1.3.1 一致。
+
+### 测试完整性
+- 22 处真实文档测试的静默跳过改为显式 Assume.assumeTrue，跳过不再隐形
+- 新增 TestFixtures.kt 收敛重复 helper，SyntheticDocumentTest 在 @Before 合成 PPTX/PDF，保证真实解析路径每次必跑
+- 新增 4 个 androidTest：SAF 打开文件、目录跳转后可见块校验、PDF 页渲染
+
+### 结构重构
+- 按关注点拆分 PdfAdapter / PptxSvg / MdRenderer，拆出 14 个均小于 300 行的文件；public 契约不变
+- 抽出 format/DocParserRegistry 统一 DocFormat -> parser 路由，DocRepository 只保留 SAF IO 与元数据
+- 静默兜底改为可观测：LoadedDoc.parseWarnings + 阅读界面「解析提示」一行
+
+### 验证
+- 单测 264 -> 267，全部通过（0 failures / 0 errors / 0 skipped）
+- :app:testDebugUnitTest :app:assembleRelease 均 BUILD SUCCESSFUL
+
 ## 1.3.1
 
 界面收尾与两处真实缺陷修复，**功能与数据零变更**（格式支持、解析结果、存储键、`applicationId` 均与 1.3.0 一致）。
