@@ -13,7 +13,7 @@
 | 技术栈 | Kotlin + Jetpack Compose（Material 3） |
 | minSdk / targetSdk / compileSdk | 24 / 34 / 34 |
 | 解析内核 | commonmark-java 0.22.0 + GFM Tables |
-| 当前版本 | **1.4.0**（versionCode 7） |
+| 当前版本 | **1.4.1**（versionCode 8） |
 | release APK 实测体积（历史数据：v1.3.2） | **1.32 MB**（1,388,339 字节；R8 + 资源压缩，含 PPTX 表格/公式/图表渲染、PDF 目录修复与 Brooks 健康评分重构） |
 | debug APK 实测体积（历史数据：v1.3.2） | 7.8 MB（不裁剪，仅用于调试） |
 | 冷启动（Pixel 后端 API 34 模拟器，host GPU；历史数据：v1.3.2） | **302–505 ms**（`Displayed` 打点） |
@@ -26,7 +26,7 @@
 
 ## 一、界面截图
 
-下方嵌入截图仅为 **v1.3.1 实机（Pixel API 34 / 1080×2340）** 的历史记录，不代表当前 **v1.4.0** 界面。v1.4.0 当前视觉证据见 [`docs/brooks-health-liquid-glass/`](docs/brooks-health-liquid-glass/)。
+下方嵌入截图仅为 **v1.3.1 实机（Pixel API 34 / 1080×2340）** 的历史记录，不代表当前 **v1.4.1** 界面。[`docs/brooks-health-liquid-glass/`](docs/brooks-health-liquid-glass/) 中的界面截图与视觉记录均为 **v1.4.0 历史证据**，不代表 v1.4.1。
 
 ### 首页
 
@@ -79,7 +79,7 @@
 
 PPTX 深色版式自动反色，柱状图按 `c:barChart` 数据绘制，公式走 OMML → LaTeX → 语法树渲染。
 
-本节嵌入的历史截图位于 [`docs/`](docs/)，用仓库相对路径引用（`![说明](docs/文件名.png)`）；v1.4.0 当前视觉证据见 [`docs/brooks-health-liquid-glass/`](docs/brooks-health-liquid-glass/)。
+本节嵌入的历史截图位于 [`docs/`](docs/)，用仓库相对路径引用（`![说明](docs/文件名.png)`）；[`docs/brooks-health-liquid-glass/`](docs/brooks-health-liquid-glass/) 中的界面截图与视觉记录为 **v1.4.0 历史证据**，不代表 v1.4.1。
 
 ## 二、工程目录结构
 
@@ -280,15 +280,15 @@ Windows 用 `gradlew.bat`；本地无 Gradle 时 wrapper 会自行下载 8.7。
 版本号的**唯一来源**是 `app/build.gradle.kts`:
 
 ```kotlin
-versionCode = 7
-versionName = "1.4.0"
+versionCode = 8
+versionName = "1.4.1"
 ```
 
 版本号以 `app/build.gradle.kts` 为准；CHANGELOG 与 release tag 需在发版时手动同步。发布脚本会从构建配置读取版本号。
 
 1. 改 `versionCode`（整数递增）与 `versionName`
 2. 在 [CHANGELOG.md](CHANGELOG.md) 顶部加一节
-3. 提交后打 v1.4.0 tag 并推送：`git tag -a v1.4.0 -m "Release v1.4.0" && git push origin v1.4.0`
+3. 提交后打 v1.4.1 tag 并推送：`git tag -a v1.4.1 -m "Release v1.4.1" && git push origin v1.4.1`
 
 推送 `v*` tag 会触发 [`.github/workflows/release.yml`](.github/workflows/release.yml)：
 跑单测 → 构建 APK → 重命名为 `AllView-<版本>.apk` → 发布到 GitHub Release。
