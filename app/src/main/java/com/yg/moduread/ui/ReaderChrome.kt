@@ -83,10 +83,10 @@ internal val ReaderTopBarHeight = 56.dp
  * 谁调底栏高度就会漏改另一处，进度线立刻压到按钮上。
  * 现在底栏自身与浮层引用同一个值，改这里即全站一致。
  */
-internal val BottomBarHeight = 58.dp
+internal val BottomBarHeight = 59.dp
 
 /** 正文滚动区底部留白：底栏高度再加一档，保证最后一行不被浮层遮住。 */
-internal val ReaderBottomContentInset = 96.dp
+internal val ReaderBottomContentInset = 97.dp
 
 /** 文档格式的展示名。用于页首元信息与首页卡片徽标。 */
 internal fun formatLabel(format: DocFormat): String = when (format) {

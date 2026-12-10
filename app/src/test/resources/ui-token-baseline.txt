@@ -157,8 +157,8 @@ ReaderChrome.kt	dimension	40.dp
 ReaderChrome.kt	dimension	44.dp
 ReaderChrome.kt	dimension	56.dp
 ReaderChrome.kt	dimension	56.dp
-ReaderChrome.kt	dimension	58.dp
-ReaderChrome.kt	dimension	96.dp
+ReaderChrome.kt	dimension	59.dp
+ReaderChrome.kt	dimension	97.dp
 ReaderScreen.kt	dimension	0.dp
 SearchSheet.kt	dimension	2.dp
 SettingsSheet.kt	color	0xFF1B1A18
