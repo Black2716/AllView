@@ -42,6 +42,9 @@ object Radius {
 
     /** 完全圆形的按钮与徽标，用足够大的值而非 50%。 */
     val pill = 999.dp
+
+    /** 轻量浮动菜单，与卡片和底部弹层区分但仍属于同一圆角体系。 */
+    val popover = 20.dp
 }
 
 /** 字阶：7 档，覆盖从块号到空态标题的全部场景。 */
@@ -76,6 +79,7 @@ object Shapes {
     val card = RoundedCornerShape(Radius.m)
     val chip = RoundedCornerShape(Radius.s)
     val pill = RoundedCornerShape(Radius.pill)
+    val popover = RoundedCornerShape(Radius.popover)
     val sheet = RoundedCornerShape(topStart = Radius.l, topEnd = Radius.l)
 }
 
@@ -153,3 +157,36 @@ val ReaderGutter = 20.dp
  * 用一个固定值更可控：420dp 在最小的 5 寸屏上也只占七成，仍有空间滑走收起。
  */
 val SheetListMaxHeight = 420.dp
+
+/** Glass 材质渲染令牌；模糊半径仅用于未来真正的 backdrop effect，核心层不启用高开销 blur。 */
+object GlassTokens {
+    const val lightFillAlpha = 0.78f
+    const val darkFillAlpha = 0.72f
+    const val lightOverlayFillAlpha = 1.0f
+    const val darkOverlayFillAlpha = 1.0f
+    const val accentFillAlpha = 1.0f
+    const val lightStrokeAlpha = 0.52f
+    const val darkStrokeAlpha = 0.26f
+    const val edgeHighlightAlpha = 0.42f
+    const val darkEdgeHighlightAlpha = 0.12f
+    const val blurRadius = 16f
+    const val blurMinApi = 31
+    const val backgroundBlurSupportedByCore = false
+    val surfaceElevation = 2.dp
+    val controlElevation = 1.dp
+    val sheetElevation = 8.dp
+
+    const val darkSurfaceLuminanceThreshold = 0.35f
+
+    const val homeShelfFillAlpha = 0.72f
+    const val homeShelfDarkAccentAlpha = 0.18f
+    const val homeShelfLightAccentStartAlpha = 0.08f
+    const val homeShelfLightAccentMiddleAlpha = 0.17f
+    const val homeShelfLightAccentEndAlpha = 0.11f
+
+    const val rimDarkAccentAlpha = 0.18f
+    const val rimLightAccentAlpha = 0.16f
+
+    const val specularHighlightMultiplier = 0.8f
+    val specularInset = 14.dp
+}

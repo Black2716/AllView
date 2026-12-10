@@ -51,12 +51,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
 
     // ── 多开：会话列表 + 活动会话 id ──────────────────────────────
     private var nextSessionId = 1L
-    /**
-     * 待切到的活动文档 uri。
-     * 恢复多开时，open() 是异步的 —— 立刻按 docUri 匹配会全是 null，
-     * 只能退回「最后一个标签」。所以先记下目标，等对应会话加载完成再切过去。
-     */
-    private var pendingActiveUri: String? = null
+    // 多开：会话列表与活动会话 id。
     private val _sessions = MutableStateFlow<List<DocSession>>(emptyList())
     val sessions: StateFlow<List<DocSession>> = _sessions.asStateFlow()
 
@@ -104,16 +99,10 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
 
     private var restoreStarted = false
 
-    /**
-     * 冷启动时由 MainActivity 塞进来的外部打开请求（文件管理器 / 其他 App 的 VIEW）。
-     * 界面首帧后再消费，避免和「续读上次文件」抢同一条加载路径。
-     */
+    /** External ACTION_VIEW request, consumed after the first frame and preferred over Home. */
     var pendingExternalUri: Uri? = null
 
-    /**
-     * 持久化当前打开的所有文档 uri（顺序即标签顺序）与活动标签，
-     * 重启后恢复到上次正在读的那一本，而不是永远回到第一个标签。
-     */
+    /** Persist the current runtime session metadata; cold start clears it. */
     private fun persistSessionUris() {
         val uris = _sessions.value.mapNotNull { it.doc.docUri }
         val active = activeSession()?.doc?.docUri
@@ -124,34 +113,28 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * 续读上次的文件。刻意不在 init 里触发：
-     * 首帧只绘制空态骨架，等界面真正显示后再读文件，冷启动路径上没有 IO 与解析。
+     * Start on Home after a normal cold launch. An explicit external file-open request
+     * is the only startup action that opens a document automatically.
      */
     fun restoreLastIfNeeded() {
         if (restoreStarted) return
         restoreStarted = true
 
-        // 从外部打开优先于「续读上次文件」：用户明确点了某个文件
-        pendingExternalUri?.let { uri ->
-            pendingExternalUri = null
-            open(uri)
-            return
-        }
+        val externalUri = pendingExternalUri
+        pendingExternalUri = null
 
-        // 新版本优先恢复多开会话；老版本只存了单个 last_uri，走下面的兜底
-        val uris = SessionUris.decode(prefs.getString(SessionUris.KEY_SESSION_URIS, null))
-        if (uris.isNotEmpty()) {
-            uris.forEach { s ->
-                runCatching { Uri.parse(s) }.getOrNull()?.let { open(it, silent = true, newTab = true) }
-            }
-            // 回到上次活动的那一本。此时各会话都在异步加载，docUri 还没落定，
-            // 所以只记下目标，真正切换放到加载成功回调里做。
-            pendingActiveUri = prefs.getString(SessionUris.KEY_ACTIVE_URI, null)
-            return
-        }
+        // These keys describe transient open sessions, not reading history. Keep
+        // per-document progress and recents so the user can explicitly resume from Home.
+        prefs.edit()
+            .remove(SessionUris.KEY_SESSION_URIS)
+            .remove(SessionUris.KEY_ACTIVE_URI)
+            .remove(SessionUris.KEY_LAST_URI)
+            .apply()
 
-        val last = prefs.getString(SessionUris.KEY_LAST_URI, null) ?: return
-        runCatching { Uri.parse(last) }.getOrNull()?.let { open(it, silent = true) }
+        when (startupOpenPolicy(hasExplicitExternalUri = externalUri != null)) {
+            StartupOpenPolicy.HOME -> Unit
+            StartupOpenPolicy.OPEN_EXTERNAL -> open(checkNotNull(externalUri))
+        }
     }
 
     /**
@@ -165,8 +148,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         val existing = _sessions.value.firstOrNull { it.doc.docUri == key && !newTab }
         if (existing != null) {
             _activeId.value = existing.id
-            // 复用一个已开的标签也是一次「切换」，同样要记住，
-            // 否则重启后会回到上一个活动标签而不是这里
+            // Reusing an open tab updates the active-session metadata as well.
             prefs.edit().putString(SessionUris.KEY_ACTIVE_URI, existing.doc.docUri).apply()
             return
         }
@@ -199,16 +181,11 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                 recentFiles.remember(uri.toString(), loaded.title)
                 _recent.value = recentFiles.list()
                 _bookmarks.value = bookmarkStore.list(uri.toString())
-                // 该会话正好是上次停留的那一本就切过去（恢复多开时的活动标签）
-                if (pendingActiveUri != null && loaded.docUri == pendingActiveUri) {
-                    _activeId.value = id
-                    pendingActiveUri = null
-                }
                 persistSessionUris()
             }.onFailure { e ->
                 if (silent) {
-                    // 恢复会话时失败（文件被删/授权失效）：直接丢掉这个会话，
-                    // 不留「未命名」空标签 —— 否则重启几次会攒出一排空 tab。
+                    // 静默打开失败（文件被删/授权失效）：直接丢掉这个会话，
+                    // 不留下没有有效文档的空会话。
                     _sessions.update { list -> list.filterNot { it.id == id } }
                     if (_activeId.value == id) _activeId.value = _sessions.value.lastOrNull()?.id
                     persistSessionUris()
@@ -241,9 +218,12 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearDocument() {
         _sessions.value = emptyList()
-        prefs.edit().remove(SessionUris.KEY_SESSION_URIS).apply()
         _activeId.value = null
-        prefs.edit().remove(SessionUris.KEY_LAST_URI).apply()
+        prefs.edit()
+            .remove(SessionUris.KEY_SESSION_URIS)
+            .remove(SessionUris.KEY_ACTIVE_URI)
+            .remove(SessionUris.KEY_LAST_URI)
+            .apply()
     }
 
     // ── 会话管理 ────────────────────────────────────────────────
@@ -254,7 +234,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         _activeId.value = id
         val uri = target.doc.docUri.orEmpty()
         _bookmarks.value = bookmarkStore.list(uri)
-        // 记住上次停在哪一本，重启后回到它
+        // 记录当前活动会话元数据
         prefs.edit().putString(SessionUris.KEY_ACTIVE_URI, uri).apply()
     }
 
@@ -345,3 +325,12 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         _showSettings.value = visible
     }
 }
+
+/** The startup action is determined only by an explicit external document request. */
+internal enum class StartupOpenPolicy {
+    HOME,
+    OPEN_EXTERNAL
+}
+
+internal fun startupOpenPolicy(hasExplicitExternalUri: Boolean): StartupOpenPolicy =
+    if (hasExplicitExternalUri) StartupOpenPolicy.OPEN_EXTERNAL else StartupOpenPolicy.HOME

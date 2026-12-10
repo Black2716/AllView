@@ -1,0 +1,1 @@
+{"valid":true,"scope":"exact supplied delivery bytes","ledgerSha256":"95640571d2aba89a06b883cf0c2aae964868a0d734687e8c530f66b7ea814551","reportSha256":"d01b4a3719bc5caf2f92a39bcd46b39f781a956bc3f4750034cb434464af9dfc","limitation":"Checks supplied bytes, not a subsequent UI rendering, diagnosis or transport."}

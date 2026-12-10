@@ -83,8 +83,7 @@ private fun BookmarkRow(mark: Bookmark, onOpen: () -> Unit, onDelete: () -> Unit
         Modifier
             .fillMaxWidth()
             .padding(vertical = 2.dp)
-            .clip(Shapes.card)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .glassSurface(shape = Shapes.card, elevation = Elevation.flat)
             .clickable(onClick = onOpen)
             .semantics {
                 role = Role.Button

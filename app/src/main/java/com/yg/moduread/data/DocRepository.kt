@@ -7,6 +7,7 @@ import com.yg.moduread.format.DocFormat
 import com.yg.moduread.format.DocParserRegistry
 import com.yg.moduread.format.ParsedDoc
 import com.yg.moduread.format.SlideDeck
+import com.yg.moduread.format.unsupportedFormatGuidance
 import com.yg.moduread.md.MdBlock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -65,7 +66,7 @@ object DocRepository {
         if (format == DocFormat.UNSUPPORTED || format == DocFormat.DOC_LEGACY) {
             sink(
                 if (format == DocFormat.DOC_LEGACY) "DOC_LEGACY_UNSUPPORTED" else "FORMAT_UNSUPPORTED",
-                if (format == DocFormat.DOC_LEGACY) "旧版 .doc 未解析，已给出转换建议" else "当前格式暂不支持，已给出支持列表"
+                unsupportedFormatGuidance(name)
             )
             return@withContext finish(DocParserRegistry.parse(format, raw, name, ::sink)) { copy(hasTextLayer = false) }
         }

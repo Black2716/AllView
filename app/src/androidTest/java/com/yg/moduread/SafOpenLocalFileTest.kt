@@ -42,7 +42,8 @@ class SafOpenLocalFileTest {
 
         val loaded = DocRepository.load(context, uri)
         assertTrue(loaded.blocks.isNotEmpty())
-        val heading = loaded.blocks.first() as MdBlock.Heading
+        val heading = loaded.blocks.filterIsInstance<MdBlock.Heading>().firstOrNull()
+            ?: error("Expected the fixture Markdown heading to be parsed")
         assertEquals("SAF 测试文档", heading.content.joinToString { (it as MdInline.Text).text })
     }
 

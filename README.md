@@ -18,8 +18,11 @@
 | debug APK 实测体积 | 7.8 MB（不裁剪，仅用于调试） |
 | 冷启动（Pixel 后端 API 34 模拟器，host GPU） | **302–505 ms**（`Displayed` 打点） |
 | 9.2 万字文档打开到首屏可读 | 约 3.4 s（含 `uiautomator` 轮询开销） |
-| 单测 | **267/267**（原有 198 条全部保留并通过；编解码/偏好/进度/会话 uri/错误文案/块 key/加载态映射、大图采样、设计令牌、搜索片段窗口，以及新增的合成 PPTX/PDF 真实路径用例 —— 详见 [docs/refactor-report.md](docs/refactor-report.md)） |
+| 单测 | **273/273**（原有用例保留并通过；覆盖编解码、偏好、进度/会话 URI、格式错误提示、块 key/加载态映射、大图采样、设计令牌、搜索片段窗口、PPTX/PDF 真实路径，以及冷启动策略和 Office 格式转换提示 —— 详见 [docs/refactor-report.md](docs/refactor-report.md)） |
 | 设计规范 | [docs/design-system.md](docs/design-system.md)（颜色 / 字阶 / 间距 / 圆角 / 图标 / 动效 / 无障碍 / 逐屏规范） |
+| 产品路线图 | [docs/product-roadmap.md](docs/product-roadmap.md) |
+| 格式支持矩阵 | [docs/format-support-matrix.md](docs/format-support-matrix.md) |
+| 产品验收清单 | [docs/product-acceptance.md](docs/product-acceptance.md) |
 
 ## 一、界面截图
 

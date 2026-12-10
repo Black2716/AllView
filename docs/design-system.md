@@ -1,9 +1,8 @@
 # AllView 设计规范
 
-> 本文件是 AllView 界面层的唯一约定来源。代码里的令牌在
-> `app/src/main/java/com/yg/moduread/ui/Design.kt`（尺度）与 `ui/Theme.kt`（颜色 / 字体 / 形状），
-> 两者由 `DesignTokensTest` 钉住（单调递增、透明度区间、48dp 触摸目标、文案格式）。
-> 改界面时先看这里，要动数值就改令牌，不要在组件里写裸值。
+> 本文件是 AllView **唯一长期 UI 规范**；其他文档只提供路由或决策记录，不另立平行的长期视觉规则。
+> 代码令牌定义在 `app/src/main/java/com/yg/moduread/ui/Design.kt`（尺度）与 `app/src/main/java/com/yg/moduread/ui/Theme.kt`（颜色 / 字体 / 形状）。
+> `DesignTokensTest` 验证令牌约束，`UiTokenUsageTest` 防止 UI 源码新增裸值；改界面前先看本规范，改数值时使用对应令牌。
 
 阅读器只有一件事要做：把本地文件读出来，并且让人愿意读下去。
 所以整套视觉的目标不是"好看"，而是 **安静**——内容占九成注意力，界面元素占一成。
@@ -327,7 +326,7 @@ M3 用色调层级（tonal elevation）表达,"浮起来"主要靠 `surfaceConta
 
 ---
 
-## 十二、自查清单
+## 十二、自查清单与变更控制
 
 改完一屏，逐条过：
 
@@ -339,3 +338,9 @@ M3 用色调层级（tonal elevation）表达,"浮起来"主要靠 `surfaceConta
 - [ ] 空态、加载态、错误态都有文案，不是空白或只有转圈
 - [ ] 横屏与分屏下不被裁切（该滚动的能滚）
 - [ ] 没有新增依赖；APK 体积量级不变
+
+### 变更控制与验证
+
+- 长期 UI 视觉规则须先获批；获批后更新本规范，并同步更新 `Design.kt` / `Theme.kt` 中对应令牌，避免规则与实现分叉。
+- 每次视觉规则或令牌变更后，运行 `:app:testDebugUnitTest`，确认其中的 `DesignTokensTest` 与 `UiTokenUsageTest` 均通过。
+- 裸值基线只是清理历史遗留的临时 ratchet，不是豁免名单：新增裸值必须迁移到令牌，不能靠新增基线项或例外放行；随迁移只删除已消除违规对应的旧条目。

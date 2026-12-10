@@ -168,10 +168,8 @@ internal fun SettingCard(
     Column(
         modifier
             .fillMaxWidth()
-            .clip(Shapes.card)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(Hairline, MaterialTheme.colorScheme.outlineVariant, Shapes.card)
-            .padding(horizontal = Sp.m, vertical = Sp.m)
+            .glassSurface(shape = Shapes.card, elevation = GlassTokens.surfaceElevation, tone = GlassTone.Panel)
+            .padding(horizontal = Sp.m, vertical = Sp.s)
     ) {
         Text(
             text = title,
@@ -179,7 +177,7 @@ internal fun SettingCard(
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurface
         )
-        Spacer(Modifier.height(Sp.s))
+        Spacer(Modifier.height(Sp.xs))
         content()
     }
 }
@@ -235,7 +233,7 @@ internal fun ChoiceChip(
                 else MaterialTheme.colorScheme.surfaceContainerHighest
             )
             .border(
-                width = if (selected) 1.5.dp else Hairline,
+                width = if (selected) 1.dp else Hairline,
                 color = if (selected) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.outlineVariant,
                 shape = shape
@@ -301,8 +299,7 @@ internal fun PrimaryAction(
         modifier
             .heightIn(min = MinTouchTarget)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(Shapes.card)
-            .background(MaterialTheme.colorScheme.primary)
+            .glassSurface(shape = Shapes.pill, elevation = GlassTokens.controlElevation, tone = GlassTone.Accent)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .semantics { role = Role.Button }
             .padding(horizontal = Sp.xl, vertical = Sp.m),
@@ -326,13 +323,14 @@ internal fun PrimaryAction(
 internal fun SecondaryAction(
     label: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    shape: RoundedCornerShape = Shapes.card,
+    tone: GlassTone = GlassTone.Surface
 ) {
     Row(
         modifier
             .heightIn(min = MinTouchTarget)
-            .clip(Shapes.card)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .glassSurface(shape = shape, elevation = GlassTokens.controlElevation, tone = tone)
             .clickable(onClick = onClick)
             .semantics { role = Role.Button }
             .padding(horizontal = Sp.l, vertical = Sp.m),

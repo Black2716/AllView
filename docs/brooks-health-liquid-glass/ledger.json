@@ -1,0 +1,39 @@
+{
+  "strictness": "balanced",
+  "hasDiff": true,
+  "dimensions": {
+    "pr": {
+      "status": "assessed",
+      "findings": []
+    },
+    "architecture": {
+      "status": "assessed",
+      "findings": []
+    },
+    "debt": {
+      "status": "assessed",
+      "findings": [
+        {
+          "id": "DEBT-01",
+          "risk": "R3",
+          "severity": "suggestion"
+        }
+      ]
+    },
+    "test": {
+      "status": "assessed",
+      "findings": [
+        {
+          "id": "TEST-01",
+          "risk": "T5",
+          "severity": "suggestion"
+        },
+        {
+          "id": "TEST-02",
+          "risk": "T5",
+          "severity": "suggestion"
+        }
+      ]
+    }
+  }
+}

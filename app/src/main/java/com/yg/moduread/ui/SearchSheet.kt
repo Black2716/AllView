@@ -113,10 +113,9 @@ private fun HitRow(hit: SearchHit, query: String, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = MinTouchTarget)
             .padding(vertical = 2.dp)
-            .clip(Shapes.chip)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .heightIn(min = MinTouchTarget)
+            .glassSurface(shape = Shapes.chip, elevation = Elevation.flat)
             .clickable(onClick = onClick)
             .padding(horizontal = Sp.m, vertical = Sp.s),
         verticalAlignment = Alignment.CenterVertically

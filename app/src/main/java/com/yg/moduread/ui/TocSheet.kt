@@ -27,10 +27,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -149,16 +149,17 @@ private fun TocRow(entry: TocEntry, active: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
+            .padding(vertical = 2.dp)
             .heightIn(min = MinTouchTarget)
-            .clip(Shapes.chip)
-            .background(
-                if (active) MaterialTheme.colorScheme.primaryContainer
-                else Color.Transparent
+            .then(
+                if (active) Modifier.glassSurface(shape = Shapes.chip, elevation = Elevation.flat)
+                else Modifier
             )
             .clickable(onClick = onClick)
             .semantics {
                 // 读屏要知道「这是目录项、当前在读的是它」
                 role = Role.Tab
+                selected = active
                 if (active) contentDescription = entry.text + "，当前章节"
             }
             .padding(start = Sp.s + indent.dp, end = Sp.m, top = Sp.xs, bottom = Sp.xs),
@@ -186,7 +187,7 @@ private fun TocRow(entry: TocEntry, active: Boolean, onClick: () -> Unit) {
                 else -> Type.body
             },
             fontWeight = if (entry.level <= 2) FontWeight.Medium else FontWeight.Normal,
-            color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
+            color = if (active) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis

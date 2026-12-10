@@ -1,11 +1,20 @@
 package com.yg.moduread.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 
 /**
  * 全应用统一的底部面板外壳。
@@ -31,15 +40,45 @@ fun AppSheet(
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val scrim = scheme.scrim.copy(alpha = 0.62f)
+    val statusBarColor = scrim.compositeOver(scheme.surface).toArgb()
+    val useDarkStatusBarIcons = scrim.compositeOver(scheme.surface).luminance() > 0.5f
+    val view = LocalView.current
+    DisposableEffect(view, statusBarColor, useDarkStatusBarIcons) {
+        val activity = view.context.findActivityOrNull()
+        val window = activity?.window
+        if (window == null) {
+            onDispose { }
+        } else {
+            val previousColor = window.statusBarColor
+            val insets = WindowCompat.getInsetsController(window, view)
+            val previousIconAppearance = insets.isAppearanceLightStatusBars
+            window.statusBarColor = statusBarColor
+            insets.isAppearanceLightStatusBars = useDarkStatusBarIcons
+            onDispose {
+                window.statusBarColor = previousColor
+                insets.isAppearanceLightStatusBars = previousIconAppearance
+            }
+        }
+    }
+
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        tonalElevation = GlassTokens.sheetElevation,
         shape = Shapes.sheet,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.42f),
+        containerColor = glassFillColor(GlassTone.Overlay),
+        contentColor = scheme.onSurface,
+        scrimColor = scrim,
         dragHandle = { SheetDragHandle() },
         content = content
     )
+}
+
+private tailrec fun Context.findActivityOrNull(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivityOrNull()
+    else -> null
 }

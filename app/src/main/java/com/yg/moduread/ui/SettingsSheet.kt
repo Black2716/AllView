@@ -44,7 +44,7 @@ fun SettingsSheet(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = Sp.l)
-                    .padding(bottom = Sp.xl)
+                    .padding(bottom = Sp.l)
             ) {
                 SettingCard(title = "字号") {
                     Row(
@@ -87,7 +87,7 @@ fun SettingsSheet(
                     }
                 }
 
-                Spacer(Modifier.height(Sp.m))
+                Spacer(Modifier.height(Sp.s))
 
                 SettingCard(title = "外观") {
                     Row(horizontalArrangement = Arrangement.spacedBy(Sp.s)) {
@@ -97,7 +97,7 @@ fun SettingsSheet(
                     }
                 }
 
-                Spacer(Modifier.height(Sp.m))
+                Spacer(Modifier.height(Sp.s))
 
                 SettingCard(title = "纸张") {
                     Row(horizontalArrangement = Arrangement.spacedBy(Sp.s)) {

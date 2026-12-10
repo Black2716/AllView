@@ -31,18 +31,16 @@ object DocParserRegistry {
         DocFormat.DOCX -> ContainerAdapters.docx(raw)
         DocFormat.ODT -> ContainerAdapters.odt(raw)
         DocFormat.PDF -> ParsedDoc(emptyList(), "")
-        DocFormat.DOC_LEGACY -> ParsedDoc(listOf(MdBlock.Para(listOf(MdInline.Text(LEGACY_DOC_HINT)))), LEGACY_DOC_HINT)
+        DocFormat.DOC_LEGACY -> {
+            val hint = unsupportedFormatGuidance(fileName)
+            ParsedDoc(listOf(MdBlock.Para(listOf(MdInline.Text(hint)))), hint)
+        }
         DocFormat.UNSUPPORTED -> {
-            val ext = fileName?.substringAfterLast('.', "")?.lowercase().orEmpty()
-            val shown = if (ext.isNotBlank()) ".$ext" else "该格式"
-            val hint = """
-                AllView 暂不支持 $shown 格式。
-
+            val supportedFormats = """
                 当前支持：Markdown、TXT、LOG、CSV、JSON、YAML、INI、SRT/VTT、RTF、
                 HTML、EPUB、DOCX、ODT、XLSX、PDF，以及常见源码文件。
-
-                如果是 Office 97-2003 的 .doc，请用 Word / WPS 另存为 .docx 后再打开。
             """.trimIndent()
+            val hint = "${unsupportedFormatGuidance(fileName)}\n\n$supportedFormats"
             ParsedDoc(listOf(MdBlock.Para(listOf(MdInline.Text(hint)))), hint)
         }
     }
@@ -77,14 +75,40 @@ object DocParserRegistry {
     }
 
     fun safeDecode(raw: ByteArray): String = decode(raw)
+}
 
-    private val LEGACY_DOC_HINT = """
-        这个文件是 Office 97-2003 的旧格式（.doc），不是 .docx。
+/** Filename-specific help for unsupported legacy Office formats; unknown types stay neutral. */
+internal fun unsupportedFormatGuidance(fileName: String?): String {
+    val extension = fileName
+        ?.substringAfterLast('/')
+        ?.substringAfterLast('\\')
+        ?.substringAfterLast('.', "")
+        ?.lowercase()
+        .orEmpty()
 
-        它是二进制复合文档，与 .docx 的 ZIP+XML 结构完全不同，当前版本没有解析它。
+    return when (extension) {
+        "doc" -> """
+            这个文件是 Office 97-2003 的旧格式（.doc），不是 .docx。
 
-        解决办法：用 Word / WPS 打开后「另存为 .docx」，再用 AllView 打开即可。
-    """.trimIndent()
+            它是二进制复合文档，与 .docx 的 ZIP+XML 结构完全不同，当前版本没有解析它。
+
+            解决办法：用 Word / WPS 打开后「另存为 .docx」，再用 AllView 打开即可。
+        """.trimIndent()
+        "ppt" -> """
+            AllView 暂不支持旧版 .ppt 格式。
+
+            请用 PowerPoint / WPS 打开后「另存为 .pptx」，再用 AllView 打开即可。
+        """.trimIndent()
+        "xls" -> """
+            AllView 暂不支持旧版 .xls 格式。
+
+            请用 Excel / WPS 打开后「另存为 .xlsx」，再用 AllView 打开即可。
+        """.trimIndent()
+        else -> {
+            val shown = if (extension.isNotBlank()) ".$extension" else "该格式"
+            "AllView 暂不支持 $shown 格式。"
+        }
+    }
 }
 
 internal fun ParseWarningSink.report(code: String, message: String, cause: Throwable? = null) {

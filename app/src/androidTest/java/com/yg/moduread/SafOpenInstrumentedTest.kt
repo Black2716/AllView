@@ -32,7 +32,9 @@ class SafOpenInstrumentedTest {
     @Test
     fun fileProviderUriOpensReaderActivity() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val file = File(context.cacheDir, "saf-open-instrumented.md")
+        val testCacheDir = File(context.cacheDir, "saf-open-test")
+        check(testCacheDir.mkdirs() || testCacheDir.isDirectory)
+        val file = File(testCacheDir, "saf-open-instrumented.md")
         file.writeText("# SAF instrumented\n\nReal Uri load path.\n")
         val authority = context.packageName + ".fileprovider"
         val uri = FileProvider.getUriForFile(context, authority, file)

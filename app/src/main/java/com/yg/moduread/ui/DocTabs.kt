@@ -1,6 +1,5 @@
 package com.yg.moduread.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -57,13 +56,16 @@ fun DocTabs(
 ) {
     if (sessions.size < 2) return
     val scroll = rememberScrollState()
-    Column(modifier.fillMaxWidth()) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .glassSurface(shape = Shapes.card, elevation = Elevation.flat)
+    ) {
         Row(
             Modifier
                 .fillMaxWidth()
                 // 安全区：不加这行标签条会压住状态栏（时间和电量图标）
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .background(MaterialTheme.colorScheme.background)
                 .horizontalScroll(scroll)
                 .padding(horizontal = Sp.s),
             horizontalArrangement = Arrangement.spacedBy(Sp.xs),
@@ -98,12 +100,8 @@ private fun TabChip(
         Modifier
             .height(TabChipHeight)
             .widthIn(max = TabChipMaxWidth)
-            // 形状取令牌，不再手写 RoundedCornerShape(Radius.s)：同一个圆角有两处定义迟早不同步
-            .clip(Shapes.chip)
-            .background(
-                if (active) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.background
-            )
+            // 选中态由主色文字表达，玻璃填充维持低干扰，避免标签条变成实心色块。
+            .glassSurface(shape = Shapes.chip, elevation = Elevation.flat)
             .clickable(onClick = onClick)
             .semantics {
                 // 读屏用户需要知道「这是标签、当前是不是它」，
@@ -119,7 +117,7 @@ private fun TabChip(
             text = label,
             fontSize = Type.caption,
             fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
-            color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
+            color = if (active) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -137,7 +135,7 @@ private fun TabChip(
             contentAlignment = Alignment.Center
         ) {
             MiIcons.Close(
-                tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer
+                tint = if (active) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.onSurfaceVariant,
                 size = 14.dp
             )

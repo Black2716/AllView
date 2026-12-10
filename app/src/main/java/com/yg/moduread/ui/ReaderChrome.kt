@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -34,13 +32,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import com.yg.moduread.data.DocParseWarnings
 import com.yg.moduread.format.DocFormat
 import com.yg.moduread.md.displayTitle
@@ -76,7 +83,7 @@ internal val ReaderTopBarHeight = 56.dp
  * 谁调底栏高度就会漏改另一处，进度线立刻压到按钮上。
  * 现在底栏自身与浮层引用同一个值，改这里即全站一致。
  */
-internal val BottomBarHeight = 52.dp
+internal val BottomBarHeight = 58.dp
 
 /** 正文滚动区底部留白：底栏高度再加一档，保证最后一行不被浮层遮住。 */
 internal val ReaderBottomContentInset = 96.dp
@@ -197,7 +204,15 @@ internal fun TopBar(
     modifier: Modifier,
     topPadding: Dp = 0.dp
 ) {
-    Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .glassSurface(
+                shape = Shapes.card,
+                elevation = GlassTokens.controlElevation,
+                tone = GlassTone.Overlay
+            )
+    ) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -256,13 +271,29 @@ internal fun ReaderBottomBar(
     modifier: Modifier
 ) {
     var moreOpen by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val popupPositionProvider = remember(density) {
+        AboveAnchorEndPopupPositionProvider(
+            marginPx = with(density) { Sp.m.roundToPx() },
+            gapPx = with(density) { Sp.s.roundToPx() }
+        )
+    }
     val fill by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
         animationSpec = tween(Motion.base),
         label = "bottomProgress"
     )
 
-    Column(modifier.fillMaxWidth().height(BottomBarHeight + bottomPadding)) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .height(BottomBarHeight + bottomPadding)
+            .glassSurface(
+                shape = Shapes.card,
+                elevation = GlassTokens.controlElevation,
+                tone = GlassTone.Overlay
+            )
+    ) {
         // 进度轨道：底轨用 outlineVariant，填充用 primary。
         Box(
             Modifier
@@ -280,7 +311,6 @@ internal fun ReaderBottomBar(
         Row(
             Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .padding(horizontal = Sp.s, vertical = Sp.xs)
                 .padding(bottom = bottomPadding),
             verticalAlignment = Alignment.CenterVertically
@@ -296,6 +326,7 @@ internal fun ReaderBottomBar(
                 label = "搜索",
                 onClick = { if (searchEnabled) onOpenSearch() },
                 modifier = Modifier.weight(1f),
+                enabled = searchEnabled,
                 dimmed = !searchEnabled,
                 draw = { tint -> MiIcons.Search(tint) }
             )
@@ -317,21 +348,37 @@ internal fun ReaderBottomBar(
                     draw = { tint -> MiIcons.More(tint) }
                 )
 
-                // 低频操作都放这儿，不占用主栏
-                // material3 1.2 的 DropdownMenu 没有 shape/containerColor 参数
-                //（那是 1.3 才加的），外观沿用 M3 默认的 surfaceContainer 容器色。
-                DropdownMenu(
-                    expanded = moreOpen,
-                    onDismissRequest = { moreOpen = false }
-                ) {
-                    MenuRow("换一个文件", { MiIcons.Folder(it, 18.dp) }) {
-                        moreOpen = false; onPickFile()
-                    }
-                    MenuRow("书签", { MiIcons.Bookmark(it, 18.dp) }) {
-                        moreOpen = false; onOpenBookmarks()
-                    }
-                    MenuRow("阅读设置", { MiIcons.Tune(it, 18.dp) }) {
-                        moreOpen = false; onOpenSettings()
+                // 低频操作用紧凑浮层，不占主栏；锚定于「更多」按钮并向上展开。
+                if (moreOpen) {
+                    Popup(
+                        popupPositionProvider = popupPositionProvider,
+                        onDismissRequest = { moreOpen = false },
+                        properties = PopupProperties(focusable = true)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .width(208.dp)
+                                .glassSurface(
+                                    shape = Shapes.popover,
+                                    elevation = GlassTokens.sheetElevation,
+                                    tone = GlassTone.Overlay
+                                )
+                                .padding(horizontal = Sp.xs, vertical = Sp.xs),
+                            verticalArrangement = Arrangement.spacedBy(Sp.xs)
+                        ) {
+                            MenuRow("换一个文件", { MiIcons.Folder(it, 18.dp) }) {
+                                moreOpen = false
+                                onPickFile()
+                            }
+                            MenuRow("书签", { MiIcons.Bookmark(it, 18.dp) }) {
+                                moreOpen = false
+                                onOpenBookmarks()
+                            }
+                            MenuRow("阅读设置", { MiIcons.Tune(it, 18.dp) }) {
+                                moreOpen = false
+                                onOpenSettings()
+                            }
+                        }
                     }
                 }
             }
@@ -339,19 +386,58 @@ internal fun ReaderBottomBar(
     }
 }
 
-/** 下拉菜单项：图标 + 文案，48dp 高。 */
+/** 轻量玻璃菜单项：整行可点，最小 48dp 触控区，保留图标与文本语义。 */
 @Composable
 private fun MenuRow(
     label: String,
     draw: @Composable (Color) -> Unit,
     onClick: () -> Unit
 ) {
-    DropdownMenuItem(
-        text = { Text(label, fontSize = Type.bodyLarge) },
-        leadingIcon = { draw(MaterialTheme.colorScheme.onSurfaceVariant) },
-        onClick = onClick,
-        modifier = Modifier.heightIn(min = MinTouchTarget)
-    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = MinTouchTarget)
+            .clip(Shapes.card)
+            .clickable(onClick = onClick)
+            .padding(horizontal = Sp.m),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        draw(MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(Sp.m))
+        Text(
+            text = label,
+            fontSize = Type.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+/** Align the popover to the trigger's end edge and prefer the open space above it. */
+private class AboveAnchorEndPopupPositionProvider(
+    private val marginPx: Int,
+    private val gapPx: Int
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize
+    ): IntOffset {
+        val minX = marginPx
+        val maxX = (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(minX)
+        val alignedX = if (layoutDirection == LayoutDirection.Ltr) {
+            anchorBounds.right - popupContentSize.width
+        } else {
+            anchorBounds.left
+        }
+        val x = alignedX.coerceIn(minX, maxX)
+
+        val above = anchorBounds.top - popupContentSize.height - gapPx
+        val below = anchorBounds.bottom + gapPx
+        val maxY = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
+        val preferredY = if (above >= marginPx) above else below
+        return IntOffset(x, preferredY.coerceIn(marginPx, maxY))
+    }
 }
 
 /**
@@ -367,6 +453,8 @@ private fun BarIcon(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     active: Boolean = false,
+    /** 功能不可用时同时禁用点击与辅助技术激活。 */
+    enabled: Boolean = true,
     /** 置灰：功能当前不可用（如 PDF 无搜索索引）。 */
     dimmed: Boolean = false,
     draw: @Composable (Color) -> Unit
@@ -382,14 +470,19 @@ private fun BarIcon(
     ) {
         Box(
             Modifier
-                .size(width = 56.dp, height = 44.dp)
+                .size(width = 56.dp, height = MinTouchTarget)
                 .clip(Shapes.card)
-                .background(
-                    if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = Alpha.selected)
-                    else Color.Transparent
+                .then(
+                    if (active) Modifier.glassSurface(
+                        shape = Shapes.card,
+                        elevation = Elevation.flat
+                    ) else Modifier
                 )
-                .clickable(onClick = onClick)
-                .semantics { contentDescription = label },
+                .clickable(enabled = enabled, onClick = onClick)
+                .semantics {
+                    contentDescription = label
+                    if (!enabled) disabled()
+                },
             contentAlignment = Alignment.Center
         ) {
             draw(tint)
@@ -427,8 +520,11 @@ internal fun FontPanel(
     Row(
         Modifier
             .wrapContentWidth()
-            .clip(Shapes.card)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .glassSurface(
+                shape = Shapes.card,
+                elevation = GlassTokens.controlElevation,
+                tone = GlassTone.Overlay
+            )
             .padding(start = Sp.xs, end = Sp.xs, top = Sp.xs, bottom = Sp.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center

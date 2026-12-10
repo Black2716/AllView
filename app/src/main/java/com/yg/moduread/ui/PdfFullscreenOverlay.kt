@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -85,6 +84,7 @@ fun PdfFullscreenOverlay(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.statusBars)
+                .glassSurface(shape = Shapes.card, elevation = GlassTokens.controlElevation)
                 .padding(start = Sp.l, end = Sp.s, top = Sp.s),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -95,19 +95,17 @@ fun PdfFullscreenOverlay(
                     label + "   双指缩放"
                 },
                 fontSize = Type.label,
-                color = MaterialTheme.colorScheme.inverseOnSurface,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
-                    .clip(Shapes.chip)
-                    .background(MaterialTheme.colorScheme.inverseSurface.copy(alpha = Alpha.progress))
-                    .padding(horizontal = Sp.m, vertical = Sp.xs)
+                    .padding(end = Sp.s)
             )
             IconAction(
                 description = "关闭全屏查看",
                 onClick = onDismiss,
-                tint = MaterialTheme.colorScheme.inverseOnSurface,
+                tint = MaterialTheme.colorScheme.onSurface,
                 draw = { tint -> MiIcons.Close(tint, 18.dp) }
             )
         }

@@ -110,12 +110,12 @@ private fun SlidePage(
         Text(
             text = pageNo.toString() + " / " + total,
             fontSize = Type.label,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(Sp.s)
                 .clip(Shapes.pill)
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = Alpha.overlay))
+                .glassSurface(shape = Shapes.pill, elevation = Elevation.flat)
                 .padding(horizontal = Sp.s, vertical = 3.dp)
         )
     }
