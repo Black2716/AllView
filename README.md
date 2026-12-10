@@ -1,6 +1,6 @@
 # AllView · 轻量级多格式阅读器
 
-一个只做「读」的多格式阅读器：打开本地文件，专注排版，冷启动直达。
+一个只做「读」的多格式阅读器：打开本地文件，专注排版，冷启动直达首页。
 支持 Markdown、纯文本/日志、CSV/JSON/XML/YAML/INI、字幕、RTF、HTML、EPUB、Word、Excel、PowerPoint、PDF 与源码，全部本地解析，
 不联网、不要账号、没有广告。
 
@@ -13,12 +13,12 @@
 | 技术栈 | Kotlin + Jetpack Compose（Material 3） |
 | minSdk / targetSdk / compileSdk | 24 / 34 / 34 |
 | 解析内核 | commonmark-java 0.22.0 + GFM Tables |
-| 当前版本 | **1.3.2**（versionCode 6） |
-| release APK 实测体积 | **1.32 MB**（1,388,339 字节；R8 + 资源压缩，含 PPTX 表格/公式/图表渲染、PDF 目录修复与 Brooks 健康评分重构） |
-| debug APK 实测体积 | 7.8 MB（不裁剪，仅用于调试） |
-| 冷启动（Pixel 后端 API 34 模拟器，host GPU） | **302–505 ms**（`Displayed` 打点） |
-| 9.2 万字文档打开到首屏可读 | 约 3.4 s（含 `uiautomator` 轮询开销） |
-| 单测 | **273/273**（原有用例保留并通过；覆盖编解码、偏好、进度/会话 URI、格式错误提示、块 key/加载态映射、大图采样、设计令牌、搜索片段窗口、PPTX/PDF 真实路径，以及冷启动策略和 Office 格式转换提示 —— 详见 [docs/refactor-report.md](docs/refactor-report.md)） |
+| 当前版本 | **1.4.0**（versionCode 7） |
+| release APK 实测体积（历史数据：v1.3.2） | **1.32 MB**（1,388,339 字节；R8 + 资源压缩，含 PPTX 表格/公式/图表渲染、PDF 目录修复与 Brooks 健康评分重构） |
+| debug APK 实测体积（历史数据：v1.3.2） | 7.8 MB（不裁剪，仅用于调试） |
+| 冷启动（Pixel 后端 API 34 模拟器，host GPU；历史数据：v1.3.2） | **302–505 ms**（`Displayed` 打点） |
+| 9.2 万字文档打开到首屏可读（历史数据：v1.3.2） | 约 3.4 s（含 `uiautomator` 轮询开销） |
+| 测试 | **276 项 JVM 单元测试、13 项 API 34 插桩测试均通过**（覆盖编解码、偏好、进度/会话 URI、格式错误提示、块 key/加载态映射、大图采样、设计令牌、搜索片段窗口、PPTX/PDF 真实路径，以及冷启动策略和 Office 格式转换提示 —— 详见 [CHANGELOG.md](CHANGELOG.md) 与 [docs/refactor-report.md](docs/refactor-report.md)） |
 | 设计规范 | [docs/design-system.md](docs/design-system.md)（颜色 / 字阶 / 间距 / 圆角 / 图标 / 动效 / 无障碍 / 逐屏规范） |
 | 产品路线图 | [docs/product-roadmap.md](docs/product-roadmap.md) |
 | 格式支持矩阵 | [docs/format-support-matrix.md](docs/format-support-matrix.md) |
@@ -26,7 +26,7 @@
 
 ## 一、界面截图
 
-截图为 **1.3.1 实机（Pixel API 34 / 1080×2340）** 拍摄；1.3.2 仅做代码质量重构，界面视觉与 1.3.1 一致。
+下方嵌入截图仅为 **v1.3.1 实机（Pixel API 34 / 1080×2340）** 的历史记录，不代表当前 **v1.4.0** 界面。v1.4.0 当前视觉证据见 [`docs/brooks-health-liquid-glass/`](docs/brooks-health-liquid-glass/)。
 
 ### 首页
 
@@ -79,7 +79,7 @@
 
 PPTX 深色版式自动反色，柱状图按 `c:barChart` 数据绘制，公式走 OMML → LaTeX → 语法树渲染。
 
-截图位于 [`docs/`](docs/)，用仓库相对路径引用（`![说明](docs/文件名.png)`），无需外部图床。
+本节嵌入的历史截图位于 [`docs/`](docs/)，用仓库相对路径引用（`![说明](docs/文件名.png)`）；v1.4.0 当前视觉证据见 [`docs/brooks-health-liquid-glass/`](docs/brooks-health-liquid-glass/)。
 
 ## 二、工程目录结构
 
@@ -237,9 +237,9 @@ AllView/
 | **目录抽屉** | 支持 | 按级别缩进，点击跳转；打开时自动定位并高亮当前章节 |
 | **纸张主题** | 支持 | 纸白 / 米黄 / 夜间，与深色模式正交，只调底色不动配色 |
 | **文档内锚点** | 支持 | `[文本](#slug)` 按 GitHub slug 规则解析后跳转 |
-| **阅读进度记忆** | 支持 | 按文档分别记住滚动位置，杀进程重开回到原处 |
+| **阅读进度记忆** | 支持 | 按文档分别记住滚动位置；冷启动显示首页，选择最近文件后恢复该文档的保存位置 |
 | **文档内锚点** `[文本](#slug)` | 支持 | 按 GitHub slug 规则解析后跳转 |
-| **阅读进度记忆** | 支持 | 按文档分别记住滚动位置，杀进程重开回到原处 |
+| **阅读进度记忆** | 支持 | 按文档分别记住滚动位置；冷启动显示首页，选择最近文件后恢复该文档的保存位置 |
 | **块级公式** `$$…$$` | 支持 | 原生排版：分式（自适应分数线）、上下标、求和/求积/最值的上下限、定界符、根号、重音、箭头 |
 | **行内公式** `$…$` | 支持 | 能线性化的转 Unicode 融入正文（σ、μₜ、x²）；含分式等结构降级为等宽原文 |
 | HTML 块 / 行内 HTML | 部分 | 按纯文本显示（不执行 HTML，无 WebView） |
@@ -280,15 +280,15 @@ Windows 用 `gradlew.bat`；本地无 Gradle 时 wrapper 会自行下载 8.7。
 版本号的**唯一来源**是 `app/build.gradle.kts`:
 
 ```kotlin
-versionCode = 5
-versionName = "1.3.2"
+versionCode = 7
+versionName = "1.4.0"
 ```
 
-发版流程（三处会自动对齐，无需手改文档里的版本串）：
+版本号以 `app/build.gradle.kts` 为准；CHANGELOG 与 release tag 需在发版时手动同步。发布脚本会从构建配置读取版本号。
 
 1. 改 `versionCode`（整数递增）与 `versionName`
 2. 在 [CHANGELOG.md](CHANGELOG.md) 顶部加一节
-3. 提交后打 tag 并推送：`git tag -a v1.3.2 -m "..." && git push origin v1.3.2`
+3. 提交后打 v1.4.0 tag 并推送：`git tag -a v1.4.0 -m "Release v1.4.0" && git push origin v1.4.0`
 
 推送 `v*` tag 会触发 [`.github/workflows/release.yml`](.github/workflows/release.yml)：
 跑单测 → 构建 APK → 重命名为 `AllView-<版本>.apk` → 发布到 GitHub Release。
@@ -308,10 +308,10 @@ adb push sample/pic.png   /sdcard/Download/
 3. 按元素检查（`demo.md` 覆盖全部元素）：标题、段落、嵌套有序/无序列表、引用块（含嵌套引用）、代码块（语言标签 `python`、横向滚动）、4 列表格、图片、链接、分隔线。
 4. 点底栏「字号」→ 浮层里的 `A-` / `A+`：字号 13–26sp 逐级变化，正文立即重排，不重新解析。
 5. 「设置」→ 滑杆调字号；「外观」切换 跟随系统 / 浅色 / 深色，立即生效且状态栏图标反色。
-6. 杀进程重开：自动续读上次文件（SAF 持久化授权）；重装后首次启动为空态。
+6. 杀进程后重新启动，正常冷启动会显示首页；选择最近文件后才恢复该文档的保存位置（SAF 持久化授权）。重装后没有最近记录，启动时显示空态首页。
 7. 若文档含本地图片，首次打开会申请 `READ_MEDIA_IMAGES`（Android 13+）/ 存储权限；拒绝时图片降级为占位条，正文不受影响。
 
-## 六、包体与依赖（实测）
+## 六、包体与依赖（包体数据为 v1.3.2 历史实测）
 
 | 依赖 | 作用 | release 内实际占用 |
 |---|---|---|
@@ -331,18 +331,18 @@ adb push sample/pic.png   /sdcard/Download/
 实测产物：
 
 ```
-app-debug.apk     7.79 MB   （不混淆，仅调试用）
-app-release.apk   1.33 MB   （R8 + shrinkResources；1.2.0 相比上一版增量主要来自 PPTX 渲染链路：表格折行、OMML→LaTeX 公式、柱状图，以及 PDF 目录树解析）
+app-debug.apk     7.79 MB   （v1.3.2 历史实测；不混淆，仅调试用）
+app-release.apk   1.33 MB   （v1.3.2 历史实测；R8 + shrinkResources；1.2.0 相比上一版增量主要来自 PPTX 渲染链路：表格折行、OMML→LaTeX 公式、柱状图，以及 PDF 目录树解析）
 ```
 
 ## 七、性能设计
 
 - **解析只做一次**：文件读入即转成不可变 AST 并缓存在 ViewModel，主题/字号切换只触发重组。
-- **首帧不等 IO**：续读上次文件放在首帧后的 `LaunchedEffect`，冷启动路径上没有任何磁盘读取与解析。
+- **首页优先冷启动**：普通冷启动先显示首页，不自动打开上次文档；用户选择最近文件后才读取文档并恢复已保存位置。
 - **懒加载布局**：`LazyColumn` + 40 块分组，9.2 万字文档也只测量可见分组。
 - **图片按需解码**：`produceState` + `BitmapFactory`，在 IO 线程解码，离开屏幕即释放。
 - **启动无白屏**：`values/themes.xml` 与 Compose 主题同底色，Android 12+ 自适应图标 + `enableEdgeToEdge`。
-- 实测冷启动 `Displayed` 打点 302 ms / 505 ms（同环境系统「设置」为 737 ms / 12 s 级）。
+- v1.3.2 历史实测冷启动 `Displayed` 打点为 302 ms / 505 ms（同环境系统「设置」为 737 ms / 12 s 级）。
 
 > 说明：模拟器首次冷启动会受到 dexopt/JIT 影响；真机上应更低。
 
