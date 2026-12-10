@@ -126,7 +126,7 @@ val lightBars = scheme.background.luminance() > 0.5f
 两个正文相关的专用值：
 
 - `ReaderGutter` = 20dp：阅读区左右留白，正文每行 20–24 个汉字。
-- `ReaderTopBarHeight` = 56dp / `BottomBarHeight` = 52dp / `ReaderBottomContentInset` = 96dp：阅读器三段固定高度，顶栏叠在内容上所以列表顶部要预留完整高度。
+- `ReaderTopBarHeight` = 56dp / `BottomBarHeight` = 59dp / `ReaderBottomContentInset` = 97dp：阅读器三段固定高度，顶栏叠在内容上所以列表顶部要预留完整高度。
 
 **为什么不用 4 的倍数全铺**：界面里 4dp 的倍数太多会显得碎；8 的倍数给出节奏，4 只用来"微调一个图标的呼吸感"。
 
