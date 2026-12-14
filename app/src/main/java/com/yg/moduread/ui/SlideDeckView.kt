@@ -25,7 +25,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 /**
  * PPTX 逐页阅读视图。
  *
- * 每页一个固定 16:9 的卡片，内含一个 WebView 显示该页的 SVG。
+ * 每页按文档比例显示，内含一个 WebView 显示该页的 SVG。
  *
  * 为什么用「可见 WebView」而不是离屏截成位图：
  * WebView 的内容画在独立合成层，离屏 draw(Canvas) 经常只能拿到背景，
@@ -44,7 +44,9 @@ fun SlideDeckView(
     listState: androidx.compose.foundation.lazy.LazyListState =
         androidx.compose.foundation.lazy.rememberLazyListState(),
     /** 底部额外留白：给阅读器自己的底栏让位，否则最后一页被遮住。 */
-    bottomInset: androidx.compose.ui.unit.Dp = 0.dp
+    bottomInset: androidx.compose.ui.unit.Dp = 0.dp,
+    /** 单文档时为状态栏让位；多标签时传零间距。 */
+    topInset: androidx.compose.ui.unit.Dp
 ) {
     LazyColumn(
         state = listState,
@@ -53,15 +55,15 @@ fun SlideDeckView(
             // 与正文同一套左右留白（改造前是 12dp，切到幻灯片后文字页会「横向跳一下」）
             start = ReaderGutter,
             end = ReaderGutter,
-            // 顶部不再额外加留白：外层 Box 已经有 insets.calculateTopPadding()，
-            // 这里再加 56dp 会叠成「进度条与切换栏之间出现一大段空隙」（实测反馈）。
-            top = Sp.s,
+            top = Sp.s + topInset,
             bottom = ReaderBottomContentInset + bottomInset
         )
     ) {
         itemsIndexed(
             items = pages,
-            key = { index, _ -> "slide-" + index }
+            // 文档切换后页数可能不变；将内容摘要加入 key，避免复用旧页面。
+            // update 还会精确比较完整 HTML，以覆盖摘要碰撞的情况。
+            key = { index, html -> "slide-$index-${html.hashCode()}" }
         ) { index, html ->
             SlidePage(
                 html = html,
@@ -73,7 +75,7 @@ fun SlideDeckView(
     }
 }
 
-/** 单页幻灯片：16:9 卡片 + WebView。 */
+/** 单页幻灯片：文档比例卡片 + WebView。 */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun SlidePage(
@@ -86,7 +88,7 @@ private fun SlidePage(
         Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp)
-            // 固定 16:9：PPT 是投影格式，比例固定才与 PowerPoint 观感一致
+            // 读取文件比例，仅当缺少有效比例时回退 16:9。
             .aspectRatio(if (aspectRatio > 0f) aspectRatio else 16f / 9f)
             .clip(Shapes.card)
             .background(MaterialTheme.colorScheme.surface)
@@ -102,8 +104,16 @@ private fun SlidePage(
                     // 实测会把 about:blank 的初始加载一起挡掉，页面全白。
                     setBackgroundColor(0xFFFFFFFF.toInt())
                     settings.javaScriptEnabled = true
+                    tag = html
                     loadDataWithBaseURL("about:blank", html, "text/html", "utf-8", null)
                }
+            },
+            update = { webView ->
+                // 仅在内容实际变化时 reload，避免每次重组都刷新 WebView。
+                if (webView.tag != html) {
+                    webView.tag = html
+                    webView.loadDataWithBaseURL("about:blank", html, "text/html", "utf-8", null)
+                }
             }
         )
         // 页码做成胶囊压在右下角：白底幻灯片上直接写灰字容易被内容盖住

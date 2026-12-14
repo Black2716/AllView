@@ -53,6 +53,9 @@ fun ReaderScreen(
     onFontChange: (Float) -> Unit,
     onOpenSettings: () -> Unit,
     onSaveProgress: (Int, Int) -> Unit = { _, _ -> },
+    /** 已打开会话的实时列表位置优先于首次加载的持久化位置。 */
+    restorePosition: ReaderPosition? = null,
+    onPositionChanged: (ReaderPosition) -> Unit = {},
     /** 当前可见块索引（用于目录高亮跟随），与落盘节流分开，要求即时。 */
     onVisibleBlock: (Int) -> Unit = {},
     onOpenToc: () -> Unit = {},
@@ -68,7 +71,7 @@ fun ReaderScreen(
     recent: List<com.yg.moduread.data.RecentFile> = emptyList(),
     onOpenRecent: (String) -> Unit = {},
     onForgetRecent: (String) -> Unit = {},
-    /** 一次性跳转目标（列表 item 下标）。消费后必须调 onJumpConsumed 清空。 */
+    /** 一次性跳转目标（原始 block 下标）。消费后必须调 onJumpConsumed 清空。 */
     jumpTarget: Int? = null,
     onJumpConsumed: () -> Unit = {},
     /** 上方是否已经有标签条替正文让出了状态栏。多开时标签条已经吃过一次状态栏， */
@@ -93,6 +96,14 @@ fun ReaderScreen(
             doc.blocks.firstOrNull() is MdBlock.Heading -> doc.blocks.drop(1)
             else -> doc.blocks
         }
+    }
+    // A leading heading is already represented by DocTitle and removed from body;
+    // otherwise DocTitle is an extra list item before the original block sequence.
+    val bodyStartBlockIndex = if (doc.blocks.firstOrNull() is MdBlock.Heading) 1 else 0
+    val slideCount = doc.slides?.pages?.size
+    val hasNavigableContent = readerHasNavigableContent(doc.blocks.size, slideCount)
+    val pptxIndexMap = remember(doc.blocks, slideCount) {
+        slideCount?.let { PptxBlockSlideIndexMap.from(doc.blocks, it) }
     }
     // 有内容才显示阅读器的顶栏/底栏。
     // 首页（还没有打开文档）本身是完整的一屏，底下再挂一条只有图标的底栏，
@@ -139,8 +150,14 @@ fun ReaderScreen(
     // 取「起始块不晚于当前可见块」的最后一个标题 —— 与目录抽屉的高亮规则一致。
     // 用 exact 相等匹配会在正文停在表格/代码块时失效（历史上踩过这个坑）。
     // 列表 0 号是页首大标题项，所以可见块下标要减 1 才是 body 下标。
-    val currentTitle by remember(doc.docUri, body) {
+    val currentTitle by remember(doc.docUri, body, doc.blocks, pptxIndexMap) {
         derivedStateOf {
+            if (pptxIndexMap != null) {
+                val blockIndex = pptxIndexMap.blockIndexForSlide(listState.firstVisibleItemIndex)
+                val heading = doc.blocks.getOrNull(blockIndex) as? MdBlock.Heading
+                return@derivedStateOf heading?.content?.plainText()?.trim()
+                    ?.takeIf { it.isNotEmpty() } ?: doc.title
+            }
             val index = listState.firstVisibleItemIndex - 1
             if (index < 0) return@derivedStateOf body.displayTitle(doc.title)
             val heading = body.subList(0, (index + 1).coerceAtMost(body.size))
@@ -152,32 +169,41 @@ fun ReaderScreen(
 
     // 文档换了（或首次解析完成）就恢复上次位置，每份文档只消费一次
     var restoredFor by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(doc.docUri, body.size) {
+    LaunchedEffect(doc.docUri, body.size, slideCount) {
         val uri = doc.docUri ?: return@LaunchedEffect
-        if (body.isEmpty() || restoredFor == uri) return@LaunchedEffect
-        restoredFor = uri
-        // +1：列表第 0 项是文档标题，正文从第 1 项起。
-        // 少这一格会让恢复位置整体偏一页。
-        val target = (doc.restoreIndex + 1).coerceIn(0, body.size)
-        if (target > 0 || doc.restoreOffset > 0) {
-            listState.scrollToItem(target, doc.restoreOffset)
+        if (doc.loading || !hasNavigableContent || restoredFor == uri) {
+            return@LaunchedEffect
         }
+        val initialIndex = readerRestoreListIndex(doc.restoreIndex, body.size, slideCount)
+            ?: return@LaunchedEffect
+        val target = readerPositionForRestore(
+            restorePosition, ReaderPosition(initialIndex, doc.restoreOffset),
+            slideCount?.minus(1) ?: body.size
+        ) ?: return@LaunchedEffect
+        // 包含 0 也显式恢复：相同 ReaderScreen 切换文档后，LazyListState
+        // 可能还停在旧位置；首次打开 PPTX 必须明确回到第 0 页。
+        listState.scrollToItem(target.listIndex, target.scrollOffset)
+        restoredFor = uri
     }
 
     // 目录/锚点跳转：滚到目标后回报已消费，避免重复触发
-    LaunchedEffect(jumpTarget, body.size) {
+    LaunchedEffect(jumpTarget, doc.docUri, body.size, slideCount, pptxIndexMap, restoredFor) {
         val target = jumpTarget ?: return@LaunchedEffect
-        if (body.isEmpty()) return@LaunchedEffect
-        // +1：列表第 0 项是文档标题（DocTitle），正文块从第 1 项开始。
-        // 之前直接用 blockIndex 当下标，整体少了一格，
-        // 于是目标页总是偏上/被相邻页挤到下半屏（用户实测：靠着低栏）。
-        val clamped = (target + 1).coerceIn(0, body.size)
+        if (doc.loading || doc.docUri == null || restoredFor != doc.docUri) return@LaunchedEffect
+        if (!hasNavigableContent) return@LaunchedEffect
+        // 普通正文列表含标题 item；PPTX 预览不含标题 item，且 blockIndex
+        // 必须先映射到其所属幻灯片，不能对所有格式统一 +1。
+        val clamped = readerListIndexForBlock(
+            target, body.size, pptxIndexMap, bodyStartBlockIndex
+        )
         listState.scrollToItem(clamped)
         // 立即上报一次可见块。
         // snapshotFlow 只在值「变化」时发射：跳转前后若停在同一下标
         //（例如从第 9 页跳到同页的另一条目录项），它不会触发，
         // 高亮就还停在旧条目上（用户实测「差一格」）。
-        onVisibleBlock(clamped - 1)
+        onVisibleBlock(
+            readerBlockIndexForListItem(clamped, body.size, pptxIndexMap, bodyStartBlockIndex)
+        )
         onJumpConsumed()
     }
 
@@ -186,18 +212,28 @@ fun ReaderScreen(
 
     // 可见块即时上报：目录抽屉打开时用它高亮当前章节。
     // 与落盘的 1 秒节流分开 —— 高亮要跟手，写盘不需要。
-    LaunchedEffect(listState, body.size) {
+    LaunchedEffect(listState, doc.docUri, body.size, pptxIndexMap, restoredFor) {
+        if (doc.loading || doc.docUri == null || restoredFor != doc.docUri) return@LaunchedEffect
         snapshotFlow { listState.firstVisibleItemIndex }
             .collect { index ->
-                // 列表第 0 项是 DocTitle，正文块从第 1 项开始；
-                // TocEntry.blockIndex 用的是正文块下标。
-                // 不减这一格，目录高亮会整体偏移一页（用户实测）。
-                onVisibleBlock((index - 1).coerceIn(0, body.size))
+                // 目录始终使用 ParsedDoc blockIndex；PPTX 的列表 item 是 slide，
+                // 反向映射到每页 Heading，普通正文则跳过 DocTitle item。
+                onVisibleBlock(
+                    readerBlockIndexForListItem(index, body.size, pptxIndexMap, bodyStartBlockIndex)
+                )
             }
     }
 
+    // 会话内即时记忆，不写磁盘；快速切标签也不会丢失最后一秒的 slide/offset。
+    LaunchedEffect(listState, doc.docUri, restoredFor) {
+        if (doc.loading || doc.docUri == null || restoredFor != doc.docUri) return@LaunchedEffect
+        snapshotFlow { ReaderPosition(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) }
+            .collect(onPositionChanged)
+    }
+
     // 位置变化后节流 1 秒落盘，避免每帧都写 SharedPreferences
-    LaunchedEffect(listState, doc.docUri) {
+    LaunchedEffect(listState, doc.docUri, restoredFor) {
+        if (doc.loading || doc.docUri == null || restoredFor != doc.docUri) return@LaunchedEffect
         snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
             .debounce(1000)
             .collect { (index, offset) -> onSaveProgress(index, offset) }
@@ -209,14 +245,14 @@ fun ReaderScreen(
     ) {
         // 空态 → 文档的切换用透明度过渡，避免 Crossfade（animation 模块）
         val contentAlpha by animateFloatAsState(
-            targetValue = if (doc.blocks.isEmpty()) 0f else 1f,
+            targetValue = if (doc.blocks.isEmpty() && doc.slides == null) 0f else 1f,
             animationSpec = tween(200),
             label = "contentAlpha"
         )
 
         when {
             doc.loading && doc.blocks.isEmpty() -> LoadingView()
-            // PPTX 且成功生成 SVG：按 16:9 逐页显示。
+            // PPTX 且成功生成 SVG：按文档实际比例逐页显示。
             // WebView 可见时才会正常绘制 —— 离屏截图在 Android 上不可靠。
             doc.slides != null -> {
                 SlideDeckView(
@@ -226,6 +262,7 @@ fun ReaderScreen(
                     // 复用阅读器的列表状态：进度百分比与顶栏标题都读它，
                     // 之前用自己的 rememberLazyListState，于是进度永远停在初始值。
                     listState = listState,
+                    topInset = topInset,
                     bottomInset = insets.calculateBottomPadding()
                 )
             }
@@ -271,8 +308,10 @@ fun ReaderScreen(
                                 baseFontSize = prefs.fontSizeSp,
                                 docUri = doc.docUri,
                                 onAnchor = onLink,
-                                // 块索引要加 1：body 是 blocks.drop(1)，而书签按原始块下标存
-                                onLongPress = { onLongPressBlock(index + 1) },
+                                // 书签持久化原始 ParsedDoc 下标；body 可能从 0 或 1 开始。
+                                onLongPress = {
+                                    onLongPressBlock(readerBlockIndexForBodyItem(index, bodyStartBlockIndex))
+                                },
                                 onOpenPdfViewer = onOpenPdfViewer
                             )
                         }

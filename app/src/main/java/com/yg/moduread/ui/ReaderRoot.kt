@@ -10,6 +10,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,7 +28,8 @@ import com.yg.moduread.md.keyHint
 fun ReaderRoot(vm: ReaderViewModel) {
     val sessions by vm.sessions.collectAsStateWithLifecycle()
     val activeId by vm.activeId.collectAsStateWithLifecycle()
-    val doc by vm.doc.collectAsStateWithLifecycle()
+    // 从同一份会话快照取内容，避免 activeId 已切换而异步 combine 的 doc 仍属旧标签。
+    val doc = sessions.firstOrNull { it.id == activeId }?.doc ?: DocumentState()
     val prefs by vm.readerPrefs.collectAsStateWithLifecycle()
     val settingsVisible by vm.showSettings.collectAsStateWithLifecycle()
     val recent by vm.recent.collectAsStateWithLifecycle()
@@ -46,6 +48,14 @@ fun ReaderRoot(vm: ReaderViewModel) {
     val currentIndex = remember(activeId) {
         mutableStateOf(sessions.firstOrNull { it.id == activeId }?.visibleBlock ?: 0)
     }
+    // 即时列表位置与目录 block 分开：PPTX 的一页可能对应几十个文本 block。
+    val runtimePositions = remember { mutableMapOf<Long, ReaderPosition>() }
+    val readerId = activeId
+    val readerUri = doc.docUri
+    fun ownsPosition(): Boolean = readerPositionOwnerMatches(
+        readerId, readerUri, vm.activeId.value,
+        vm.sessions.value.firstOrNull { it.id == vm.activeId.value }?.doc?.docUri
+    )
 
     val context = LocalContext.current
     val imagePermission = if (android.os.Build.VERSION.SDK_INT >= 33) {
@@ -101,14 +111,18 @@ fun ReaderRoot(vm: ReaderViewModel) {
                 sessions = sessions,
                 activeId = activeId,
                 onSelect = { id ->
-                    // 切走前先把当前会话的滚动位置回写，切回时才能原样恢复
-                    activeId?.let { current -> vm.saveSessionScroll(current, currentIndex.value, 0) }
+                    // onPositionChanged 已即时保存列表位置，不能拿目录 block 覆盖它。
+                    activeId?.let { current -> runtimePositions[current]?.let { position ->
+                        vm.saveSessionScroll(current, position.listIndex, position.scrollOffset)
+                        vm.saveProgress(position.listIndex, position.scrollOffset)
+                    } }
                     vm.switchTo(id)
                 },
                 onClose = { id -> vm.closeSession(id) }
             )
 
-            ReaderScreen(
+            key(activeId, doc.docUri) {
+                ReaderScreen(
                 // 每份文档的滚动位置完全独立：doc.docUri 变化会让 ReaderScreen
                 // 重建自己的 LazyListState，不会串到别的文档
                 doc = doc,
@@ -117,13 +131,24 @@ fun ReaderRoot(vm: ReaderViewModel) {
                 onFontChange = vm::setFontSize,
                 onOpenSettings = { vm.setSettingsVisible(true) },
                 onSaveProgress = { index, offset ->
-                    vm.saveProgress(index, offset)
-                    currentIndex.value = index
-                    activeId?.let { vm.saveSessionScroll(it, index, offset) }
+                    if (ownsPosition()) {
+                        vm.saveProgress(index, offset)
+                        readerId?.let { vm.saveSessionScroll(it, index, offset) }
+                    }
+                },
+                restorePosition = activeId?.let(runtimePositions::get),
+                onPositionChanged = { position ->
+                    if (ownsPosition()) {
+                        readerId?.let { id ->
+                            runtimePositions[id] = position
+                        }
+                    }
                 },
                 onVisibleBlock = { index ->
-                    currentIndex.value = index
-                    activeId?.let { vm.saveSessionVisibleBlock(it, index) }
+                    if (ownsPosition()) {
+                        currentIndex.value = index
+                        readerId?.let { vm.saveSessionVisibleBlock(it, index) }
+                    }
                 },
                 onOpenToc = { tocVisible = true },
                 onOpenSearch = { searchVisible = true },
@@ -152,7 +177,8 @@ fun ReaderRoot(vm: ReaderViewModel) {
                 // 标签条（sessions.size >= 2 时才出现）自己带 statusBars 内边距，
                 // 阅读器这时不要再让一次，否则正文顶部会多空一行。
                 reserveStatusBar = sessions.size < 2
-            )
+                )
+            }
         }
 
         // PDF 全屏查看器：普通 Box 叠加在主界面之上，尺寸天然铺满，

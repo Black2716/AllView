@@ -8,6 +8,7 @@ internal object PptxTableSvg {
     var currentBg: String = "#ffffff"
 
     private data class Box(val x: Double, val y: Double, val w: Double, val h: Double)
+    private data class Fill(val color: String, val opacity: Double)
 
     fun renderTable(frame: Element, svg: StringBuilder) {
         val tbl = findDescendant(frame, "a:tbl") ?: return
@@ -29,10 +30,13 @@ internal object PptxTableSvg {
                 if (raw > 0) colWidths.add(raw / EMU_PER_PT)
             }
         }
-        val maxCols = maxOf(
-            colWidths.size,
-            rows.maxOfOrNull { directChildren(it, "tc").size } ?: 0
-        ).coerceAtLeast(1)
+        val requiredCols = rows.maxOfOrNull { tr ->
+            val cells = directChildren(tr, "tc")
+            val declaredColumns = cells.filterNot { it.getAttribute("hMerge") in listOf("1", "true") }
+                .sumOf { it.getAttribute("gridSpan").toIntOrNull()?.takeIf { span -> span > 0 } ?: 1 }
+            maxOf(cells.size, declaredColumns)
+        } ?: 0
+        val maxCols = (colWidths.size.takeIf { it > 0 } ?: requiredCols).coerceAtLeast(1)
 
         val gridSum = colWidths.sum()
         val scale = if (gridSum > 0 && w > 0) (w / gridSum).coerceIn(0.2, 5.0) else 1.0
@@ -49,110 +53,97 @@ internal object PptxTableSvg {
             if (raw > 0) raw / EMU_PER_PT else h / rows.size
         }
 
+        // Advance in grid coordinates: gridSpan covers columns; hMerge/vMerge cells are placeholders.
+        val covered = Array(rows.size) { BooleanArray(maxCols) }
         var cy = y
         rows.forEachIndexed { ri, tr ->
             val rh = rowHeights.getOrElse(ri) { h / rows.size }
-            var cx = x
-            directChildren(tr, "tc").forEachIndexed { ci, tc ->
-                val cw = widths.getOrElse(ci) { w / maxCols }
+            var gridColumn = 0
+            directChildren(tr, "tc").forEach cell@ { tc ->
+                if (gridColumn >= maxCols) return@cell
+                val colSpan = readSpan(tc, "gridSpan", maxCols - gridColumn)
+                val cellX = x + widths.take(gridColumn).sum()
+                val cellW = widths.subList(gridColumn, gridColumn + colSpan).sum()
+                val cellColumn = gridColumn
+                gridColumn += colSpan
+                if (tc.getAttribute("hMerge") in listOf("1", "true") ||
+                    tc.getAttribute("vMerge") in listOf("1", "true") || covered[ri][cellColumn]) {
+                    return@cell
+                }
+                val rowSpan = readSpan(tc, "rowSpan", rows.size - ri)
+                val cellH = rowHeights.subList(ri, ri + rowSpan).sum()
+                for (r in ri until ri + rowSpan) {
+                    for (c in cellColumn until cellColumn + colSpan) covered[r][c] = true
+                }
                 val fill = readCellFill(tc)
-                svg.append("<rect x=\"").append(fmt(cx))
+                svg.append("<rect x=\"").append(fmt(cellX))
                     .append("\" y=\"").append(fmt(cy))
-                    .append("\" width=\"").append(fmt(cw))
-                    .append("\" height=\"").append(fmt(rh))
-                if (fill != null) {
-                    svg.append("\" fill=\"").append(fill)
-                } else {
-                    svg.append("\" fill=\"none")
-                }
-                svg.append("\" stroke=\"").append(tableLineColor(tc, currentBg))
-                    .append("\" stroke-width=\"0.7\"/>")
-
-                val text = collectText(tc).trim()
-                if (text.isNotEmpty()) {
-                    val fs = minOf(rh * 0.45, 13.0).coerceAtLeast(6.0)
-                    // 按单元格可用宽度折行。
-                    // 之前把整格文字塞进一个 <text>，SVG 不会自动换行，
-                    // 长文本会溢出到相邻单元格（实测踩过）。
-                    val lines = wrapCellText(text, cw - 6.0, fs)
-                    val lineH = fs * 1.32
-                    var ty = cy + fs * 1.05
-                    for (ln in lines) {
-                        if (ty > cy + rh - 1.0) break
-                        svg.append("<text x=\"").append(fmt(cx + 3))
-                            .append("\" y=\"").append(fmt(ty))
-                            .append("\" font-size=\"").append(fmt(fs))
-                            .append("\" fill=\"").append(PptxTextSvg.readTextColor(tc, currentBg))
-                            .append("\" font-family=\"sans-serif\">")
-                            .append(escape(ln))
-                            .append("</text>")
-                        ty += lineH
-                    }
-                }
-                cx += cw
+                    .append("\" width=\"").append(fmt(cellW))
+                    .append("\" height=\"").append(fmt(cellH))
+                    .append("\" fill=\"").append(fill?.color ?: "none").append('"')
+                if (fill != null) svg.append(" fill-opacity=\"").append(fmt(fill.opacity)).append('"')
+                svg.append("/>")
+                renderBorders(tc, svg, Box(cellX, cy, cellW, cellH))
+                PptxTextSvg.renderText(svg, textCell(tc), cellX, cy, cellW, cellH) { null }
             }
             cy += rh
         }
     }
+    private fun readSpan(tc: Element, name: String, remaining: Int): Int =
+        (tc.getAttribute(name).toIntOrNull()?.takeIf { it > 0 } ?: 1).coerceAtMost(remaining)
 
-
-
-    /**
-     * 按可用宽度把文字折成多行。
-     *
-     * 宽度按「中日韩字符 1.0 em、其他 0.55 em」估算 ——
-     * 比统一算 0.55 准，中文表格才不会一排只放两三个字。
-     */
-    private fun wrapCellText(text: String, maxWidth: Double, fontSize: Double): List<String> {
-        if (maxWidth <= 0 || text.isEmpty()) return listOf(text)
-        val out = ArrayList<String>()
-        val sb = StringBuilder()
-        var w = 0.0
-        for (ch in text) {
-            val cw = if (isWide(ch)) fontSize else fontSize * 0.55
-            if (w + cw > maxWidth && sb.isNotEmpty()) {
-                out.add(sb.toString())
-                sb.setLength(0)
-                w = 0.0
-            }
-            sb.append(ch)
-            w += cw
+    /** Map table-specific margins/anchor on a clone; preserve paragraphs, runs and the source DOM. */
+    private fun textCell(tc: Element): Element {
+        val clone = tc.cloneNode(true) as Element
+        val body = firstChild(clone, "txBody") ?: return clone
+        val bodyPr = firstChild(body, "bodyPr") ?: clone.ownerDocument.createElement("a:bodyPr")
+            .also { body.insertBefore(it, body.firstChild) }
+        val pr = firstChild(tc, "tcPr")
+        for ((cellAttr, bodyAttr) in listOf(
+            "anchor" to "anchor", "marL" to "lIns", "marT" to "tIns",
+            "marR" to "rIns", "marB" to "bIns"
+        )) {
+            if (pr?.hasAttribute(cellAttr) == true) bodyPr.setAttribute(bodyAttr, pr.getAttribute(cellAttr))
         }
-        if (sb.isNotEmpty()) out.add(sb.toString())
-        return if (out.isEmpty()) listOf(text) else out
+        return clone
     }
 
-    /** 全角字符判定：CJK、全角标点、中文标点区间。 */
-    private fun isWide(ch: Char): Boolean {
-        val c = ch.code
-        return (c in 0x4E00..0x9FFF) ||
-            (c in 0x3000..0x303F) ||
-            (c in 0xFF00..0xFFEF) ||
-            (c in 0x3400..0x4DBF)
-    }
-
-    /** 单元格底色：a:tcPr 下的 solidFill。 */
-    private fun readCellFill(tc: Element): String? {
+    /** Keep source color and opacity separate: the actual backdrop may be a shape, not the page. */
+    private fun readCellFill(tc: Element): Fill? {
         val pr = firstChild(tc, "tcPr") ?: return null
+        return readSolidFill(pr)
+    }
+
+    private fun readSolidFill(pr: Element): Fill? {
+        if (firstChild(pr, "noFill") != null) return null
         val solid = firstChild(pr, "solidFill") ?: return null
         val clr = firstChild(solid, "srgbClr") ?: return null
         val v = clr.getAttribute("val")
-        return if (v.length == 6) "#" + v else null
+        if (!v.matches(Regex("[0-9a-fA-F]{6}"))) return null
+        val alpha = firstChild(clr, "alpha")?.getAttribute("val")?.toDoubleOrNull()
+            ?.div(100000.0)?.takeIf { it.isFinite() }?.coerceIn(0.0, 1.0) ?: 1.0
+        return Fill("#$v", alpha)
     }
 
-    /** 表格线颜色：优先取单元格边框色，否则按背景明暗给对比色。 */
-    private fun tableLineColor(tc: Element, bg: String): String {
-        val pr = firstChild(tc, "tcPr")
-        if (pr != null) {
-            for (side in listOf("lnL", "lnR", "lnT", "lnB")) {
-                val ln = firstChild(pr, side) ?: continue
-                val solid = firstChild(ln, "solidFill") ?: continue
-                val clr = firstChild(solid, "srgbClr") ?: continue
-                val v = clr.getAttribute("val")
-                if (v.length == 6) return "#" + v
-            }
+    /** Explicit cell edges only; do not invent a grid or attempt full table-style inheritance. */
+    private fun renderBorders(tc: Element, svg: StringBuilder, box: Box) {
+        val pr = firstChild(tc, "tcPr") ?: return
+        val (x, y, w, h) = box
+        for ((side, points) in listOf(
+            "lnL" to doubleArrayOf(x, y, x, y + h),
+            "lnR" to doubleArrayOf(x + w, y, x + w, y + h),
+            "lnT" to doubleArrayOf(x, y, x + w, y),
+            "lnB" to doubleArrayOf(x, y + h, x + w, y + h)
+        )) {
+            val line = firstChild(pr, side) ?: continue
+            val fill = readSolidFill(line) ?: continue
+            val width = line.getAttribute("w").toDoubleOrNull()
+                ?.takeIf { it.isFinite() && it >= 0.0 }?.div(EMU_PER_PT) ?: 1.0
+            svg.append("<line x1=\"").append(fmt(points[0])).append("\" y1=\"").append(fmt(points[1]))
+                .append("\" x2=\"").append(fmt(points[2])).append("\" y2=\"").append(fmt(points[3]))
+                .append("\" stroke=\"").append(fill.color).append("\" stroke-opacity=\"").append(fmt(fill.opacity))
+                .append("\" stroke-width=\"").append(fmt(width)).append("\"/>")
         }
-        return if (PptxSvgUtil.contrastOn(bg) == "#ffffff") "#666666" else "#bbbbbb"
     }
 
     private fun readBox(xfrm: Element?): Box? {
@@ -169,7 +160,5 @@ internal object PptxTableSvg {
     private fun firstChild(parent: Element, name: String): Element? = PptxXml.firstChild(parent, name)
     private fun findDescendant(parent: Element, name: String): Element? = PptxXml.findDescendant(parent, name)
     private fun directChildren(parent: Element, name: String): List<Element> = PptxXml.directChildren(parent, name)
-    private fun collectText(el: Element): String = PptxXml.collectText(el)
-    private fun fmt(v: Double): String = String.format("%.2f", v)
-    private fun escape(s: String): String = PptxSvgUtil.escape(s)
+    private fun fmt(v: Double): String = PptxSvgUtil.fmt(v)
 }

@@ -28,7 +28,7 @@ data class DocumentState(
     val encrypted: Boolean = false,
     /** 文字层是否可用（扫描件为 false，搜索应提示不可用）。 */
     val hasTextLayer: Boolean = true,
-    /** PPTX 逐页 SVG。非空时用 SlideDeckView 按 16:9 显示。 */
+    /** PPTX 逐页 SVG。非空时用 SlideDeckView 按文档比例显示。 */
     val slides: com.yg.moduread.format.SlideDeck? = null,
     val loading: Boolean = false,
     val error: String? = null

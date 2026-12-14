@@ -5,8 +5,14 @@ import com.yg.moduread.format.DocFormat
 import com.yg.moduread.md.MdBlock
 import com.yg.moduread.md.MdInline
 import com.yg.moduread.ui.DocumentState
+import com.yg.moduread.ui.PptxBlockSlideIndexMap
 import com.yg.moduread.ui.buildDocumentState
 import com.yg.moduread.ui.failedDocumentState
+import com.yg.moduread.ui.readerBlockIndexForListItem
+import com.yg.moduread.ui.readerBlockIndexForBodyItem
+import com.yg.moduread.ui.readerListIndexForBlock
+import com.yg.moduread.ui.readerHasNavigableContent
+import com.yg.moduread.ui.readerRestoreListIndex
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -61,6 +67,66 @@ class DocumentStateMappersTest {
         val state = buildDocumentState(loaded(listOf(heading(1, "A"))), 7, 640)
         assertEquals(7, state.restoreIndex)
         assertEquals(640, state.restoreOffset)
+    }
+
+    @Test
+    fun pptxBlockAndSlideIndexesMapInBothDirections() {
+        val blocks = listOf(
+            heading(2, "第 1 页"),
+            MdBlock.Para(listOf(MdInline.Text("第一页正文一"))),
+            MdBlock.EmbeddedImage(byteArrayOf(1), ""),
+            heading(2, "第 2 页"),
+            MdBlock.Para(listOf(MdInline.Text("第二页正文"))),
+            heading(2, "第 3 页")
+        )
+        val map = PptxBlockSlideIndexMap.from(blocks, slideCount = 3)
+
+        assertEquals(listOf(0, 0, 0, 1, 1, 2), blocks.indices.map(map::slideIndexForBlock))
+        assertEquals(listOf(0, 3, 5), (0 until 3).map(map::blockIndexForSlide))
+        assertEquals(0, readerListIndexForBlock(0, blocks.size, map))
+        assertEquals(1, readerListIndexForBlock(4, blocks.size, map))
+        assertEquals(3, readerBlockIndexForListItem(1, blocks.size, map))
+    }
+
+    @Test
+    fun pptxRestoreUsesSavedSlideIndexWithoutTextTitleOffset() {
+        assertEquals(0, readerRestoreListIndex(0, bodyBlockCount = 6, slideCount = 3))
+        assertEquals(2, readerRestoreListIndex(2, bodyBlockCount = 6, slideCount = 3))
+        assertEquals(1, readerListIndexForBlock(0, bodyBlockCount = 6, pptxMap = null))
+        assertEquals(2, readerRestoreListIndex(2, bodyBlockCount = 6, slideCount = null))
+    }
+
+    @Test
+    fun markdownBlockAndListIndexesAccountForWhetherLeadingHeadingWasRemoved() {
+        // DocTitle represents blocks[0] when it was a heading; otherwise it is extra.
+        assertEquals(1, readerListIndexForBlock(
+            1, bodyBlockCount = 2, pptxMap = null, bodyStartBlockIndex = 1
+        ))
+        assertEquals(1, readerBlockIndexForListItem(
+            1, bodyBlockCount = 2, pptxMap = null, bodyStartBlockIndex = 1
+        ))
+        assertEquals(0, readerBlockIndexForListItem(
+            0, bodyBlockCount = 2, pptxMap = null, bodyStartBlockIndex = 1
+        ))
+        assertEquals(1, readerListIndexForBlock(
+            0, bodyBlockCount = 2, pptxMap = null, bodyStartBlockIndex = 0
+        ))
+        assertEquals(0, readerBlockIndexForListItem(
+            1, bodyBlockCount = 2, pptxMap = null, bodyStartBlockIndex = 0
+        ))
+        assertEquals(0, readerBlockIndexForListItem(
+            0, bodyBlockCount = 2, pptxMap = null, bodyStartBlockIndex = 0
+        ))
+        assertEquals(1, readerBlockIndexForBodyItem(bodyIndex = 0, bodyStartBlockIndex = 1))
+        assertEquals(0, readerBlockIndexForBodyItem(bodyIndex = 0, bodyStartBlockIndex = 0))
+    }
+
+    @Test
+    fun titleOnlyMarkdownAndNonEmptySlidesRemainNavigable() {
+        assertTrue(readerHasNavigableContent(blockCount = 1, slideCount = null))
+        assertFalse(readerHasNavigableContent(blockCount = 0, slideCount = null))
+        assertTrue(readerHasNavigableContent(blockCount = 0, slideCount = 1))
+        assertFalse(readerHasNavigableContent(blockCount = 1, slideCount = 0))
     }
 
     @Test
